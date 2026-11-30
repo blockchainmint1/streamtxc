@@ -661,6 +661,7 @@ export type Database = {
           ended_at: string | null
           hls_url: string | null
           id: string
+          listed: boolean
           medialive_channel_id: string | null
           owner_wallet: string
           peak_viewers: number
@@ -689,6 +690,7 @@ export type Database = {
           ended_at?: string | null
           hls_url?: string | null
           id?: string
+          listed?: boolean
           medialive_channel_id?: string | null
           owner_wallet: string
           peak_viewers?: number
@@ -717,6 +719,7 @@ export type Database = {
           ended_at?: string | null
           hls_url?: string | null
           id?: string
+          listed?: boolean
           medialive_channel_id?: string | null
           owner_wallet?: string
           peak_viewers?: number

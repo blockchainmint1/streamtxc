@@ -1662,6 +1662,7 @@ function GoLiveAdminSection({ wallet }: { wallet: string }) {
 
   if (!isAdmin) return null;
 
+  const [listOnSite, setListOnSite] = useState(true);
   async function handleCreate() {
     if (!title.trim()) {
       toast.error("Title required");
@@ -1677,6 +1678,7 @@ function GoLiveAdminSection({ wallet }: { wallet: string }) {
           simulcast_twitter_url: xUrl.trim() || null,
           simulcast_facebook_url: fbUrl.trim() || null,
           scheduled_for: showtime ? new Date(showtime).toISOString() : null,
+          listed: listOnSite,
         },
       });
       setTitle("");
@@ -2045,7 +2047,7 @@ function GoLiveAdminSection({ wallet }: { wallet: string }) {
             className="font-mono text-xs mt-1"
           />
         </label>
-        <StreamDestinationPicker />
+        <StreamDestinationPicker listed={listOnSite} onListedChange={setListOnSite} />
         <Button onClick={handleCreate} disabled={busy} className="font-mono">
           Create stream
         </Button>
@@ -2093,7 +2095,7 @@ function GoLiveAdminSection({ wallet }: { wallet: string }) {
                       <> · warmed {new Date(s.warmup_started_at).toLocaleTimeString()}</>
                     )}
                   </div>
-                  {(s.status === "scheduled" || isActive) && <StreamActiveDestinations />}
+                  {(s.status === "scheduled" || isActive) && <StreamActiveDestinations stream={s} />}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {s.status === "scheduled" &&
@@ -3111,7 +3113,7 @@ function MyGoLiveSection({ wallet }: { wallet: string }) {
               <div className="font-mono text-xs text-muted-foreground">
                 Active broadcast: {activeStream.title}
               </div>
-              <StreamActiveDestinations />
+              <StreamActiveDestinations stream={activeStream} />
               <div className="flex gap-2 flex-wrap">
                 {activeStream.status === "starting" && (
                   <Button

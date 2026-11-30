@@ -21,3 +21,5 @@ Public repository — keep this list free of personal names, emails, wallet labe
 - Public-release readiness: history scanned (no secrets), docs/LICENSE/SECURITY added, internal notes scrubbed.
 - Manage page UX/UI overhaul (tabs, tidy rows, phone cards, live checklist).
 - Green room: server-enforced backstage pause verified against real AWS — a backstage seat's mic, camera and screen share are cut at the source, and bringing them on stage restores them.
+
+- streamTXC.com/live on/off per stream (private cryptoU courses stay off the public page); check whether private course archives should also stay off public video lists.

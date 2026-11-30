@@ -49,11 +49,13 @@ function LivePage() {
       const { data: activeRows } = await supabase
         .from("live_streams")
         .select("id,title,description,thumbnail_cid,hls_url,status,started_at")
+        .eq("listed", true)
         .in("status", ["starting", "live"])
         .order("started_at", { ascending: false, nullsFirst: false });
       const { data: past } = await supabase
         .from("live_streams")
         .select("id,title,description,thumbnail_cid,hls_url,status,started_at")
+        .eq("listed", true)
         .in("status", ["ended", "archived"])
         .order("ended_at", { ascending: false, nullsFirst: false })
         .limit(10);

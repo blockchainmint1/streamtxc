@@ -1,0 +1,2 @@
+ALTER TABLE public.live_streams ADD COLUMN listed boolean NOT NULL DEFAULT true;
+COMMENT ON COLUMN public.live_streams.listed IS 'Show on streamtxc.com/live public listing; false = only reachable by direct link / partner sites.';

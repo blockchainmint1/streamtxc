@@ -17,6 +17,7 @@ export const getActiveLiveStream = createServerFn({ method: "GET" })
       .from("live_streams")
       .select("*")
       .in("status", ["starting", "live"])
+      .eq("listed", true)
       .order("started_at", { ascending: false, nullsFirst: false })
       .limit(1)
       .maybeSingle();
@@ -34,6 +35,19 @@ export const listRecentLiveStreams = createServerFn({ method: "GET" })
       .limit(20);
     if (error) throw new Error(error.message);
     return data ?? [];
+  });
+
+/** Owner (or admin) switches whether a stream appears on the public streamtxc.com/live page. */
+export const setLiveStreamListed = createServerFn({ method: "POST" })
+  .middleware([requireWalletSession])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid(), listed: z.boolean() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin.from("live_streams").select("owner_wallet").eq("id", data.id).maybeSingle();
+    if (!row || (row.owner_wallet !== context.wallet && context.wallet !== ADMIN_WALLET)) throw new Error("Forbidden");
+    const { error } = await supabaseAdmin.from("live_streams").update({ listed: data.listed }).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });
 
 export const listLiveChat = createServerFn({ method: "GET" })
@@ -85,6 +99,7 @@ const CreateSchema = z.object({
   simulcast_youtube_url: z.string().url().optional().nullable().or(z.literal("")),
   simulcast_twitter_url: z.string().url().optional().nullable().or(z.literal("")),
   simulcast_facebook_url: z.string().url().optional().nullable().or(z.literal("")),
+  listed: z.boolean().optional(),
 });
 
 export const createLiveStream = createServerFn({ method: "POST" })
@@ -109,6 +124,7 @@ export const createLiveStream = createServerFn({ method: "POST" })
         medialive_channel_id: channel,
         hls_url: hls,
         status: "scheduled",
+        listed: data.listed ?? true,
       })
       .select()
       .single();

@@ -7,7 +7,7 @@ import { listLivePushSites, toggleLivePushSite } from "@/lib/live-push.functions
 import { RESTREAM_PRESETS, type RestreamPlatform } from "@/lib/restream-rules";
 
 /** Tick which saved destinations this stream goes to. Ticks save right away. */
-export function StreamDestinationPicker() {
+export function StreamDestinationPicker({ listed, onListedChange }: { listed?: boolean; onListedChange?: (v: boolean) => void } = {}) {
   const qc = useQueryClient();
   const list = useServerFn(listRestreamDestinations);
   const listWeb = useServerFn(listLivePushSites);
@@ -34,10 +34,17 @@ export function StreamDestinationPicker() {
   return (
     <div className="space-y-1.5">
       <div className="font-mono text-xs text-muted-foreground">Send this stream to (from My saved destinations)</div>
-      {items.length === 0 ? (
+      {items.length === 0 && !onListedChange ? (
         <div className="font-mono text-xs text-muted-foreground">No saved destinations yet — add them in Manage → Stream.</div>
       ) : (
         <div className="flex flex-wrap gap-2">
+          {onListedChange && (
+            <label className="flex items-center gap-2 border border-border rounded-sm px-2 py-1.5 cursor-pointer font-mono text-xs">
+              <Checkbox checked={listed !== false} onCheckedChange={(v) => onListedChange(v === true)} />
+              <span>streamTXC.com/live</span>
+              <span className="text-muted-foreground">· public page</span>
+            </label>
+          )}
           {items.map((i) => (
             <label key={i.key} className="flex items-center gap-2 border border-border rounded-sm px-2 py-1.5 cursor-pointer font-mono text-xs">
               <Checkbox

@@ -17,6 +17,7 @@ export function LiveBadge() {
         .from("live_streams")
         .select("id")
         .in("status", ["starting", "live"])
+        .eq("listed", true)
         .limit(1);
       if (!cancelled) setIsLive((data ?? []).length > 0);
     }
