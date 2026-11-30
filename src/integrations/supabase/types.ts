@@ -339,6 +339,21 @@ export type Database = {
         }
         Relationships: []
       }
+      email_send_claims: {
+        Row: {
+          created_at: string
+          idempotency_key: string
+        }
+        Insert: {
+          created_at?: string
+          idempotency_key: string
+        }
+        Update: {
+          created_at?: string
+          idempotency_key?: string
+        }
+        Relationships: []
+      }
       hm_sso_links: {
         Row: {
           created_at: string

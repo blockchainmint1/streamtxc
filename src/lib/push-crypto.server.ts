@@ -19,7 +19,7 @@ export async function sealPushKey(plain: string): Promise<string> {
 }
 export async function openPushKey(sealed: string): Promise<string> {
   // Sites saved before the dedicated seal key existed use the stream-key format.
-  if (sealed.startsWith("v1.")) {
+  if (sealed.startsWith("v1.") || sealed.startsWith("v2.")) {
     const { openStreamKey } = await import("./restream-crypto.server");
     return openStreamKey(sealed);
   }

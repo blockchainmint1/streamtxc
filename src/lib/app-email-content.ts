@@ -7,6 +7,12 @@ const safeUrl = (v: unknown) => {
   try { const u = new URL(String(v)); return u.protocol === "https:" ? u.toString() : ""; } catch { return ""; }
 };
 
+// Plain-text body: drop tags, then undo our own HTML escaping so the text shows real characters.
+const plain = (s: string) => s.replace(/<[^>]+>/g, "").replace(/&(amp|lt|gt|quot|#39|middot|rarr);/g, (_, e) =>
+  ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", middot: "·", rarr: "→" })[e as string]!);
+/** Strip control characters (CR/LF etc.) so a title can't break a subject line. */
+const clean = (v: unknown) => String(v ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
+
 const ORANGE = "#ff7a1a";
 const INK = "#12151c";
 const MONO = "'JetBrains Mono','SFMono-Regular',Menlo,Consolas,monospace";
@@ -59,7 +65,7 @@ ${foot("Manage alerts", "/manage?tab=alerts")} &middot; ${foot("Terms", "/terms"
   const text = [
     "streamTXC",
     heading,
-    ...paras.map((p) => p.replace(/<[^>]+>/g, "")),
+    ...paras.map(plain),
     ...(opts.rows ?? []).map(([k, v]) => `${k}: ${v}`),
     url ? `${cta!.label}: ${url}` : "",
     "—\nPart of the honest.money ecosystem. Manage alerts: " + SITE + "/manage?tab=alerts",
@@ -71,11 +77,11 @@ const when = (v: unknown) => {
   const d = new Date(String(v ?? ""));
   return isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 };
-const short = (v: unknown) => String(v ?? "").slice(0, 80);
+const short = (v: unknown) => clean(v).slice(0, 80);
 const rowsOf = (r: [string, string][]) => r.filter(([, v]) => v);
 
 export function renderAppEmail(name: string, d: Data): { subject: string; html: string; text: string } | null {
-  const title = esc(d.title || "your video");
+  const title = esc(clean(d.title) || "your video");
   const days = Number(d.daysLeft) || 0;
   switch (name) {
     case "wallet-verify-email":

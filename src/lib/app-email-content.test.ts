@@ -15,3 +15,10 @@ describe("app emails", () => {
     expect(m.html).not.toContain("javascript:");
   });
 });
+
+it("titles can't break subject lines and plain text shows real characters", () => {
+  const m = renderAppEmail("video-expiry-warning", { title: "A & B\r\nBcc: x@y.z", daysLeft: 3, manageUrl: "https://streamtxc.com/manage" })!;
+  expect(m.subject).not.toMatch(/[\r\n]/);
+  expect(m.text).toContain("A & B");
+  expect(m.text).not.toContain("&amp;");
+});

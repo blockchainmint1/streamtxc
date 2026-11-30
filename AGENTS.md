@@ -24,3 +24,5 @@
 - Visitor uploads must pass isPlausibleVideo (security-limits.ts) on claimed and node-reported size/type, and every public listing (home, channel, sitemap) applies REAL_VIDEO_LIST_FILTER, so probe/junk files never appear while server-made archives and meetings stay trusted.
 - Studio = host-browser canvas sent as Chime content share; multistream keys are sealed (restream-crypto.server.ts) and written as one IDLE-only "restream" output group (restream-rules.ts) (no server compositor; live/archive outputs intact).
 - Partner live sites: per-creator live_push_sites rows (sealed key, default off), HMAC-pushed from the live tick; public https only (validatePushEndpoint) to block SSRF.
+- App emails claim their idempotencyKey in email_send_claims before calling SES (released on failure), because SES v2 has no idempotency and the tick can retry.
+- Restream keys seal as v2 with RESTREAM_SEAL_KEY (v1/SESSION_SECRET still opens), so rotating sign-in never breaks saved destinations; the "going to:" card compares ticks with the channel's real outputs.

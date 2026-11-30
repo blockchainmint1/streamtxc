@@ -78,6 +78,15 @@ export async function sendAppEmail(args: {
   const { renderAppEmail } = await import("./app-email-content");
   const msg = renderAppEmail(args.templateName, args.templateData ?? {});
   if (!msg) return { channel: "email", ok: false, error: `unknown email ${args.templateName}` };
+  // SES v2 has no idempotency: claim the key first so a retried tick can't send twice.
+  let sb: any = null;
+  if (args.idempotencyKey) {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    sb = supabaseAdmin;
+    const { error } = await sb.from("email_send_claims").insert({ idempotency_key: args.idempotencyKey.slice(0, 300) });
+    if (error) return { channel: "email", ok: true, skipped: "already sent" };
+  }
+  const release = async () => { if (sb) await sb.from("email_send_claims").delete().eq("idempotency_key", args.idempotencyKey!.slice(0, 300)); };
   try {
     const { AwsClient } = await import("aws4fetch");
     const aws = new AwsClient({ accessKeyId: id, secretAccessKey: secret, region, service: "ses" });
@@ -88,14 +97,15 @@ export async function sendAppEmail(args: {
         FromEmailAddress: process.env.EMAIL_FROM || "streamTXC <no-reply@streamtxc.com>",
         Destination: { ToAddresses: [args.recipientEmail] },
         Content: { Simple: {
-          Subject: { Data: msg.subject, Charset: "UTF-8" },
+          Subject: { Data: msg.subject.replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 200), Charset: "UTF-8" },
           Body: { Html: { Data: msg.html, Charset: "UTF-8" }, Text: { Data: msg.text, Charset: "UTF-8" } },
         } },
       }),
     });
-    if (!res.ok) return { channel: "email", ok: false, error: `${res.status}: ${(await res.text()).slice(0, 300)}` };
+    if (!res.ok) { await release(); return { channel: "email", ok: false, error: `${res.status}: ${(await res.text()).slice(0, 300)}` }; }
     return { channel: "email", ok: true };
   } catch (err) {
+    await release();
     return { channel: "email", ok: false, error: err instanceof Error ? err.message : String(err) };
   }
 }

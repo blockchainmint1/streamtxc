@@ -190,7 +190,8 @@ export const requestTelegramPairing = createServerFn({ method: "POST" })
         if (j.ok && j.result?.username) botUsername = j.result.username;
       } catch { /* fall back below */ }
     }
-    if (!botUsername) botUsername = "streamtxc_bot";
+    // Never guess a bot handle: a wrong one would send pairing codes to a stranger.
+    if (!botUsername) throw new Error("Telegram linking is temporarily unavailable. Please try again in a few minutes.");
     const deepLink = botUsername
       ? `https://t.me/${botUsername}?start=${code}`
       : null;

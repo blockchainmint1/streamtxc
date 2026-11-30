@@ -10,7 +10,7 @@ export type RestreamPlatform = "youtube" | "facebook" | "twitch" | "custom";
 export const RESTREAM_PRESETS: Record<RestreamPlatform, { label: string; serverUrl: string; help: string }> = {
   youtube: {
     label: "YouTube",
-    serverUrl: "rtmp://a.rtmp.youtube.com/live2",
+    serverUrl: "rtmps://a.rtmps.youtube.com:443/live2",
     help: "YouTube Studio → Go live → Stream → copy the Stream key.",
   },
   facebook: {

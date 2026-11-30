@@ -134,6 +134,13 @@
       "when": 1796054062585,
       "tag": "0018_live_streams_listed",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796056726944,
+      "tag": "0019_email_send_claims",
+      "breakpoints": true
     }
   ]
 }

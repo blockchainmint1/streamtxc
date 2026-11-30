@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireWalletSession } from "./wallet-auth.functions";
 import { ADMIN_WALLET } from "./admin";
 import {
-  MAX_RESTREAM_DESTINATIONS, RESTREAM_PRESETS, maskKey, validateServerUrl, validateStreamKey, withRestreamOutputs,
+  MAX_RESTREAM_DESTINATIONS, RESTREAM_DEST_PREFIX, RESTREAM_PRESETS, maskKey, validateServerUrl, validateStreamKey, withRestreamOutputs,
   type RestreamPlatform,
 } from "./restream-rules";
 
@@ -138,4 +138,22 @@ export const useSavedRestreamDestination = createServerFn({ method: "POST" })
     const { error } = await sb.from("restream_destinations").insert({ ...src, enabled: true, owner_wallet: context.wallet, room_id: roomId });
     if (error) throw new Error("Couldn't add that destination.");
     return { ok: true };
+  });
+
+/** What the host's AWS channel is really set to send (server addresses only, never keys). */
+export const getRestreamChannelStatus = createServerFn({ method: "POST" })
+  .middleware([requireWalletSession])
+  .handler(async ({ context }) => {
+    let channelId: string;
+    try { channelId = await myChannelId(context.wallet); } catch { return { known: false as const, state: null, urls: [] as string[] }; }
+    try {
+      const ml = await import("./aws-medialive.server");
+      const { state, raw } = await ml.describeChannel(channelId);
+      const urls: string[] = (raw?.destinations ?? [])
+        .filter((d: any) => String(d?.id ?? "").startsWith(RESTREAM_DEST_PREFIX))
+        .map((d: any) => String(d?.settings?.[0]?.url ?? ""));
+      return { known: true as const, state, urls };
+    } catch {
+      return { known: false as const, state: null, urls: [] as string[] };
+    }
   });
