@@ -231,6 +231,12 @@ function AddDestinationDialog({ open, onOpenChange, roomId, onSaved, saveDest, s
             <Label htmlFor="ad-key">{isWeb ? "Key" : "Stream key"}</Label>
             <Input id="ad-key" type="password" autoComplete="off" value={streamKey} onChange={(e) => setStreamKey(e.target.value)} required />
             <p className="text-xs text-muted-foreground">{preset.help} We store it locked and only show the last 4 characters.</p>
+            {isWeb && (
+              <p className="text-xs text-muted-foreground">
+                Site owner doesn't have an address and key yet?{" "}
+                <a href="/api#partner-sites" target="_blank" rel="noopener noreferrer" className="text-primary underline">Send them our setup guide</a>.
+              </p>
+            )}
           </div>
           {roomId && (
             <label className="flex items-center gap-2 text-sm cursor-pointer">

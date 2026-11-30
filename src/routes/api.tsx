@@ -404,6 +404,65 @@ payload: TXCV1<tag>|<record CID>   (the full JSON record is on IPFS)
           <Code>{`https://mempool.texitcoin.org/address/{video_wallet}`}</Code>
         </section>
 
+        <section id="partner-sites" className="scroll-mt-24 space-y-3">
+          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-primary">
+            <Hash className="h-4 w-4" /> 09 · show our live streams on your website
+          </div>
+          <h2 className="text-xl font-bold tracking-tight">Partner sites: receive a "we're live" push</h2>
+          <p className="text-sm text-muted-foreground">
+            Want a streamTXC creator's live show to appear on your website? We don't send you video.
+            When the creator goes live, streamTXC sends your server a short signed message, and your
+            page shows our player. Nothing appears unless the creator switches your site on.
+          </p>
+          <h3 className="font-semibold">1. Give the creator two things</h3>
+          <ul className="text-sm text-muted-foreground list-disc pl-5 space-y-1">
+            <li><strong>Receiver address:</strong> a public <code>https://</code> URL on your site (no IP address, no port).</li>
+            <li><strong>A key:</strong> a random value of 32+ characters, kept on your server as a secret. Give each creator their own key.</li>
+          </ul>
+          <p className="text-sm text-muted-foreground">They paste both into streamTXC → Manage → Stream → Add a destination → Site: Website.</p>
+          <h3 className="font-semibold">2. Receive the push</h3>
+          <p className="text-sm text-muted-foreground">
+            <code>POST</code> with header <code>x-streamtxc-signature: t=&lt;unix seconds&gt;,v1=&lt;hex&gt;</code> and this JSON body:
+          </p>
+          <Code>{`{
+  "event": "live",                     // or "ended"
+  "siteId": "uuid",                    // informational
+  "wallet": "T...",                    // the creator pushing
+  "streamId": "uuid",
+  "title": "Honest Money Hour",        // null on "ended"; untrusted text
+  "startedAt": "2026-11-24T19:00:00Z", // null on "ended"
+  "embedUrl": "...",                   // informational, do not use
+  "watchUrl": "...",                   // informational, do not use
+  "sentAt": "2026-11-24T19:00:05Z",
+  "nonce": "uuid"
+}`}</Code>
+          <p className="text-sm text-muted-foreground">Check in this order and answer within 5 seconds:</p>
+          <ol className="text-sm text-muted-foreground list-decimal pl-5 space-y-1">
+            <li>Read the <strong>raw</strong> body text before parsing JSON.</li>
+            <li>Read <code>wallet</code> and look up that creator's key. Unknown wallet → <code>401</code>.</li>
+            <li><code>v1</code> must equal hex <code>HMAC-SHA256(key, "&lt;t&gt;.&lt;rawBody&gt;")</code>, compared in constant time.</li>
+            <li>Reject if the time <code>t</code> is more than 300 seconds from now.</li>
+            <li>Reject a <code>nonce</code> you've already seen (keep them 10 minutes).</li>
+            <li><code>streamId</code> must be a UUID.</li>
+          </ol>
+          <p className="text-sm text-muted-foreground">Any failure → <code>401</code> and change nothing. Success → <code>200</code>.</p>
+          <h3 className="font-semibold">3. Store and show</h3>
+          <ul className="text-sm text-muted-foreground list-disc pl-5 space-y-1">
+            <li>Keep one row per creator wallet: live or not, stream id, title, start time, last seen. Write it from your server only.</li>
+            <li><code>live</code> → mark live and update the fields. <code>ended</code> → mark not live only if <code>streamId</code> matches.</li>
+            <li>While live we re-send <code>live</code> every 5 minutes. Treat a creator as offline if you've heard nothing for 12 minutes.</li>
+            <li>Build links yourself from the stream id, never from the message. Show the title as plain text, never HTML.</li>
+          </ul>
+          <Code>{`<iframe src="https://streamtxc.com/embed/live/<stream_id>"
+  allow="autoplay; fullscreen" allowfullscreen></iframe>
+<a href="https://streamtxc.com/live/<stream_id>">Watch on streamTXC</a>`}</Code>
+          <h3 className="font-semibold">4. Test</h3>
+          <p className="text-sm text-muted-foreground">
+            The creator adds your site, switches it on and goes live: the player should appear within about a minute.
+            Switching off or ending removes it within about a minute. With the switch off, a test stream never appears.
+          </p>
+        </section>
+
         {/* Footer note */}
         <section className="space-y-3 pt-2">
           <h2 className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
