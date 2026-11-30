@@ -357,9 +357,19 @@ function BoundVideo({ av, tileId, mirror, onEl }: { av: any; tileId: number; mir
   const ref = useRef<HTMLVideoElement | null>(null);
   useEffect(() => {
     if (!av || !ref.current) return;
-    av.bindVideoElement(tileId, ref.current);
-    onEl(ref.current);
-    return () => { onEl(null); try { av.unbindVideoElement(tileId, false); } catch { /* gone */ } };
+    // Don't bindVideoElement here: Chime keeps a tile on ONE element, so binding
+    // it again would steal the camera from the meeting grid and freeze it there.
+    // Instead show the tile's live stream on our own element too.
+    const el = ref.current;
+    const sync = () => {
+      let stream: MediaStream | null = null;
+      try { stream = av.getVideoTile?.(tileId)?.state()?.boundVideoStream ?? null; } catch { /* gone */ }
+      if (stream && el.srcObject !== stream) { el.srcObject = stream; el.play().catch(() => {}); }
+    };
+    sync();
+    const t = window.setInterval(sync, 1000);
+    onEl(el);
+    return () => { window.clearInterval(t); onEl(null); el.srcObject = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [av, tileId]);
   return <video ref={ref} autoPlay playsInline muted className={cn("absolute inset-0 h-full w-full object-cover", mirror && "-scale-x-100")} />;
