@@ -29,6 +29,7 @@ export type Database = {
           telegram: string | null
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           attachment_data_url?: string | null
           attachment_name?: string | null
@@ -75,6 +76,7 @@ export type Database = {
           video_cid: string
           video_wallet: string | null
         }
+        ComputedFields: never
         Insert: {
           block_hash?: string | null
           block_number?: number | null
@@ -121,6 +123,7 @@ export type Database = {
           state: string
           tx_hash: string | null
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -175,6 +178,7 @@ export type Database = {
           status: string
           tx_hash: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_txc: number
           booster_wallet?: string | null
@@ -253,6 +257,7 @@ export type Database = {
           tx_hash: string | null
           video_cid: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           body_hash?: string | null
@@ -327,6 +332,7 @@ export type Database = {
           updated_at: string
           wallet: string
         }
+        ComputedFields: never
         Insert: {
           credits?: number
           updated_at?: string
@@ -344,6 +350,7 @@ export type Database = {
           created_at: string
           idempotency_key: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           idempotency_key: string
@@ -364,6 +371,7 @@ export type Database = {
           status: string
           wallet: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -389,6 +397,7 @@ export type Database = {
           expires_at: string
           nonce: string
         }
+        ComputedFields: never
         Insert: {
           expires_at: string
           nonce: string
@@ -413,6 +422,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bytes_total?: number | null
           bytes_uploaded?: number
@@ -459,6 +469,7 @@ export type Database = {
           stream_key: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           archive_prefix: string
           created_at?: string
@@ -504,6 +515,7 @@ export type Database = {
           stream_id: string
           wallet: string | null
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -541,6 +553,7 @@ export type Database = {
           txid: string | null
           wallet: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           delta_txc: number
@@ -588,6 +601,7 @@ export type Database = {
           secret_sealed: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           enabled?: boolean
@@ -641,6 +655,7 @@ export type Database = {
           site: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           enabled?: boolean
           last_error?: string | null
@@ -693,6 +708,7 @@ export type Database = {
           updated_at: string
           warmup_started_at: string | null
         }
+        ComputedFields: never
         Insert: {
           archive_error?: string | null
           archive_output_prefix?: string | null
@@ -773,6 +789,7 @@ export type Database = {
           status: string
           token_hash: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           decided_at?: string | null
@@ -840,6 +857,7 @@ export type Database = {
           video_bytes: number | null
           video_key: string | null
         }
+        ComputedFields: never
         Insert: {
           action_items?: Json | null
           capture_pipeline_arn?: string | null
@@ -945,6 +963,7 @@ export type Database = {
           updated_at: string
           view_code: string
         }
+        ComputedFields: never
         Insert: {
           approve_team?: boolean
           approve_viewers?: boolean
@@ -1010,6 +1029,7 @@ export type Database = {
           role: string
           room_id: string
         }
+        ComputedFields: never
         Insert: {
           attendee_id: string
           created_at?: string
@@ -1050,6 +1070,7 @@ export type Database = {
           video_cid: string
           wallet: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1092,6 +1113,7 @@ export type Database = {
           stream_key_enc: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           enabled?: boolean
@@ -1140,6 +1162,7 @@ export type Database = {
           updated_at: string
           wallet: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -1176,6 +1199,7 @@ export type Database = {
           status: string
           video_cid: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           details?: string | null
@@ -1262,6 +1286,7 @@ export type Database = {
           video_wallet: string | null
           view_count: number
         }
+        ComputedFields: never
         Insert: {
           block_hash?: string | null
           block_number?: number | null
@@ -1401,6 +1426,7 @@ export type Database = {
           ts: string
           video_cid: string
         }
+        ComputedFields: never
         Insert: {
           id?: number
           ip_hash: string
@@ -1432,6 +1458,7 @@ export type Database = {
           xpub: string
           xpub_path: string
         }
+        ComputedFields: never
         Insert: {
           identity_address: string
           linked_at?: string
@@ -1462,6 +1489,7 @@ export type Database = {
           token: string
           wallet: string
         }
+        ComputedFields: never
         Insert: {
           challenge: string
           consumed_at?: string | null
@@ -1501,6 +1529,7 @@ export type Database = {
           user_agent: string | null
           wallet_address: string | null
         }
+        ComputedFields: never
         Insert: {
           consumed_at?: string | null
           created_at?: string
@@ -1555,6 +1584,7 @@ export type Database = {
           updated_at: string
           wallet: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -1613,6 +1643,7 @@ export type Database = {
           user_agent: string | null
           wallet: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at: string
@@ -1639,8 +1670,14 @@ export type Database = {
     }
     Functions: {
       claim_branch_index: { Args: { _wallet: string }; Returns: number }
-      next_video_wallet_index: { Args: never; Returns: number }
-      purge_expired_wallet_challenges: { Args: never; Returns: undefined }
+      next_video_wallet_index: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      purge_expired_wallet_challenges: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
     }
     Enums: {
       live_stream_status:

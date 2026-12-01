@@ -1,0 +1,1 @@
+GRANT SELECT (listed) ON public.live_streams TO anon, authenticated;
