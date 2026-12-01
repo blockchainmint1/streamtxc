@@ -36,6 +36,7 @@ interface Stream {
   hls_url: string | null;
   status: string;
   started_at: string | null;
+  archive_video_cid?: string | null;
 }
 
 function LivePage() {
@@ -54,7 +55,7 @@ function LivePage() {
         .order("started_at", { ascending: false, nullsFirst: false });
       const { data: past } = await supabase
         .from("live_streams")
-        .select("id,title,description,thumbnail_cid,hls_url,status,started_at")
+        .select("id,title,description,thumbnail_cid,hls_url,status,started_at,archive_video_cid")
         .eq("listed", true)
         .in("status", ["ended", "archived"])
         .order("ended_at", { ascending: false, nullsFirst: false })
@@ -113,6 +114,15 @@ function LivePage() {
                       {s.status} · {new Date(s.started_at ?? "").toLocaleString()}
                     </div>
                   </div>
+                  {s.archive_video_cid && (
+                    <Link
+                      to="/v/$cid"
+                      params={{ cid: s.archive_video_cid }}
+                      className="shrink-0 font-mono text-xs text-primary border border-primary/50 rounded-sm px-3 py-1.5 hover:bg-primary/10"
+                    >
+                      watch replay →
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
