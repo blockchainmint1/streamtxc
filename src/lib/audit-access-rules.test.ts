@@ -21,8 +21,8 @@ test("branch sharing requires the exact requesting wallet", () => {
   expect(branchIdentityMatches(owner, other)).toBe(false);
   expect(branchIdentityMatches(owner, owner.toLowerCase())).toBe(false);
 });
-test("renewals require confirmed payments, not merely mempool presence", () => {
-  expect(renewalPaymentConfirmed({ confirmed: false })).toBe(false);
+test("renewals credit once the node sees the TX in the mempool or a block", () => {
+  expect(renewalPaymentConfirmed({ confirmed: false })).toBe(true);
   expect(renewalPaymentConfirmed(undefined)).toBe(false);
   expect(renewalPaymentConfirmed({ confirmed: true })).toBe(true);
 });

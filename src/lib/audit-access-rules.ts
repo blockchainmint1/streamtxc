@@ -13,7 +13,7 @@ export function branchIdentityMatches(wallet: string, identity: string): boolean
   return wallet === identity;
 }
 
-/** Client preferences never override the requirement for a mined payment. */
+/** A renewal TX counts once the chain node reports it (mempool or mined); client inputs never decide this. */
 export function renewalPaymentConfirmed(status: { confirmed?: boolean } | undefined): boolean {
-  return status?.confirmed === true;
+  return status !== undefined && typeof status === "object";
 }
