@@ -359,11 +359,12 @@ export async function startCompressTranscode(opts: CompressJobOpts): Promise<{ j
           Name: "Compressed",
           OutputGroupSettings: {
             Type: "FILE_GROUP_SETTINGS",
-            FileGroupSettings: { Destination: opts.outputPrefix },
+            // Destination ends in the base filename so the output is exactly <prefix>compressed.mp4
+            // (MediaConvert otherwise prepends the input file name).
+            FileGroupSettings: { Destination: `${opts.outputPrefix}compressed` },
           },
           Outputs: [
             {
-              NameModifier: "compressed",
               ContainerSettings: {
                 Container: "MP4",
                 Mp4Settings: {
