@@ -29,6 +29,7 @@ import {
   Loader2,
   Trash2,
   X,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -460,6 +461,13 @@ function CompressTool() {
                     }}
                   >
                     <Download className="h-3.5 w-3.5 mr-1" /> Get
+                  </Button>
+                ) : null}
+                {row.status === "done" ? (
+                  <Button size="sm" asChild>
+                    <Link to="/upload" search={{ compress: row.id }}>
+                      <Upload className="h-3.5 w-3.5 mr-1" /> Send to upload
+                    </Link>
                   </Button>
                 ) : null}
                 <Button size="sm" variant="ghost" onClick={() => remove(row.id)}>

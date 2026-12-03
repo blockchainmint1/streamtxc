@@ -49,6 +49,10 @@ export const Route = createFileRoute("/upload")({
       },
     ],
   }),
+  validateSearch: (search: Record<string, unknown>): { compress?: string } => {
+    const c = search["compress"];
+    return typeof c === "string" && /^[a-f0-9]{24}$/.test(c) ? { compress: c } : {};
+  },
   component: UploadPage,
 });
 
@@ -56,6 +60,7 @@ type TabKey = "file" | "cid" | "dropbox" | "import";
 
 function UploadPage() {
   const { address } = useWallet();
+  const { compress: compressJobId } = Route.useSearch();
   const [tab, setTab] = useState<TabKey>("file");
   const [duplicate, setDuplicate] = useState<DuplicateCidInfo | null>(null);
 
@@ -142,7 +147,7 @@ function UploadPage() {
               </Link>{" "}
               — no software to install.
             </p>
-            <S3VideoUpload showLogByDefault={false} destination="v2" />
+            <S3VideoUpload showLogByDefault={false} destination="v2" compressJobId={compressJobId} />
           </TabsContent>
 
           <TabsContent value="cid">

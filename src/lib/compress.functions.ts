@@ -391,3 +391,47 @@ export const deleteCompressJob = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+/**
+ * Hand a finished compression straight to the normal upload pipeline without
+ * the browser re-downloading it: pin the smaller MP4 to IPFS from the output
+ * bucket, then copy it to inputs/<cid> so startTranscode finds it as usual.
+ * Owner-only; registerUpload still runs its own size/type/claim checks.
+ */
+export const stageCompressedForUpload = createServerFn({ method: "POST" })
+  .middleware([requireWalletSession])
+  .inputValidator((d: { id: string }) => {
+    if (!d?.id || !/^[a-f0-9]{24}$/.test(d.id)) throw new Error("Invalid job");
+    return d;
+  })
+  .handler(async ({ data, context }) => {
+    const e = compressEnv();
+    if (!e.inputBucket || !e.outputBucket) throw new Error("Compression isn't set up");
+    const row = await loadOwnJob(data.id, context.wallet);
+    if (row.status !== "done" || !row.output_bytes) throw new Error("That compression isn't finished yet");
+    const token = process.env.IPFS_LAMBDA_TOKEN;
+    if (!token) throw new Error("IPFS isn't set up");
+    const { callPinLambda } = await import("./ipfs-lambda.functions");
+    const pinned = await callPinLambda({ bucket: e.outputBucket, keys: [row.output_key] }, token);
+    const cid = pinned.manifest?.[0]?.cid;
+    if (!cid) throw new Error("Could not add the compressed video to IPFS — try again");
+    const { headObject, copyObject } = await import("./aws-s3.server");
+    const inputKey = `inputs/${cid}`;
+    const have = await headObject(e.inputBucket, inputKey).catch(() => null);
+    if (!have || have.size !== row.output_bytes) {
+      await copyObject({ srcBucket: e.outputBucket, srcKey: row.output_key, dstBucket: e.inputBucket, dstKey: inputKey });
+    }
+    return { cid, sizeBytes: Number(row.output_bytes), mimeType: "video/mp4" };
+  });
+
+/** Small summary for the upload page banner. */
+export const getCompressedForUpload = createServerFn({ method: "GET" })
+  .middleware([requireWalletSession])
+  .inputValidator((d: { id: string }) => {
+    if (!d?.id || !/^[a-f0-9]{24}$/.test(d.id)) throw new Error("Invalid job");
+    return d;
+  })
+  .handler(async ({ data, context }) => {
+    const row = await loadOwnJob(data.id, context.wallet);
+    return { id: row.id, preset: row.preset, status: row.status, outputBytes: row.output_bytes ? Number(row.output_bytes) : null };
+  });

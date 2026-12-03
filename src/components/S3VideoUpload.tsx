@@ -35,6 +35,7 @@ import {
   checkS3InputExists,
   kickoffHlsFromCid,
 } from "@/lib/transcode.functions";
+import { stageCompressedForUpload, getCompressedForUpload } from "@/lib/compress.functions";
 import {
   pinS3ToIpfs,
   ipfsLambdaHealth,
@@ -151,12 +152,23 @@ export interface S3VideoUploadProps {
   showLogByDefault?: boolean;
   /** Route to send users to once their video is ready. Default /v/$cid. */
   destination?: "v" | "v2";
+  /** Finished /compress job to publish instead of a picked file. */
+  compressJobId?: string;
 }
 
 export function S3VideoUpload({
   showLogByDefault = true,
   destination = "v2",
+  compressJobId,
 }: S3VideoUploadProps) {
+  const stageCompressed = useServerFn(stageCompressedForUpload);
+  const compressInfoFn = useServerFn(getCompressedForUpload);
+  const [compressInfo, setCompressInfo] = useState<{ preset: string; status: string; outputBytes: number | null } | null>(null);
+  useEffect(() => {
+    if (!compressJobId) return;
+    compressInfoFn({ data: { id: compressJobId } }).then(setCompressInfo).catch(() => setCompressInfo(null));
+  }, [compressJobId, compressInfoFn]);
+  const fromCompress = !!compressJobId && compressInfo?.status === "done";
   const qc = useQueryClient();
   const { address } = useWallet();
   const navigate = useNavigate();
@@ -381,9 +393,53 @@ export function S3VideoUpload({
     };
   }, [resultCid, checkStatus, describeJob, kickPin, pushLog, navigate, autoNavigate, destination]);
 
+  async function finishPinned(canonicalCid: string, sizeBytes: number, mimeType: string) {
+      setStage("register", "active");
+      // Read wallet synchronously at submit time — the `address` from
+      // useWallet() hydrates from localStorage inside a useEffect and can
+      // be stale/null on the first render, which was causing logged-in
+      // users to have their uploads silently registered as anonymous.
+      const submitWallet = address ?? getWallet();
+      const result = await register({
+        data: {
+          wallet: submitWallet ?? undefined,
+          cid: canonicalCid,
+          title, description,
+          sizeBytes,
+          mimeType,
+          months: 1,
+          thumbnailCid: thumbnailCid ?? undefined,
+          nsfw,
+          draftId: draftRef.current?.id,
+          draftToken: draftRef.current?.token,
+        },
+      });
+      pushLog("ok", `registered · ${result.chainStatus}`);
+      setStage("register", "done",
+        result.chainStatus === "stamp_failed"
+          ? "Saved · chain stamp queued for retry"
+          : "Row saved · TXC stamp broadcast");
+      if (!submitWallet) recordAnonUpload(result.cid, title);
+      qc.invalidateQueries({ queryKey: ["recent-videos"] });
+      setResultCid(result.cid);
+
+      setStage("transcode", "active", "queueing MediaConvert job…");
+      try {
+        const { jobId } = await startTx({ data: { cid: canonicalCid } });
+        pushLog("ok", `MediaConvert job queued · ${jobId}`);
+        setStage("transcode", "active", `job ${jobId}`);
+        setStage("pin-hls", "pending", "queued — will start after transcode finishes");
+        saveInflight({ cid: result.cid, jobId, startedAt: Date.now() });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Could not start transcode";
+        pushLog("err", `startTranscode failed: ${msg}`);
+        setStage("transcode", "error", msg);
+      }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!file || !title || tooBig || running) return;
+    if ((!file && !fromCompress) || !title || tooBig || running) return;
     startTimeRef.current = Date.now();
     setLog([]);
     setRunning(true);
@@ -398,7 +454,7 @@ export function S3VideoUpload({
     setStageDetail({});
 
     try {
-      pushLog("step", `▶ pipeline starting · ${file.name} · ${formatBytes(file.size)} · ${file.type || "video/mp4"}`);
+      pushLog("step", file ? `▶ pipeline starting · ${file.name} · ${formatBytes(file.size)} · ${file.type || "video/mp4"}` : "▶ pipeline starting · compressed copy");
       pushLog("info", "checking AWS + IPFS Lambda configuration…");
       const [{ configured: awsConfigured }, ipfsCfg] = await Promise.all([checkConfig(), checkIpfs()]);
       pushLog(awsConfigured ? "ok" : "err", `aws transcode configured: ${awsConfigured}`);
@@ -407,6 +463,18 @@ export function S3VideoUpload({
       if (!ipfsCfg.configured) throw new Error("IPFS Lambda not configured — set IPFS_LAMBDA_URL + IPFS_LAMBDA_TOKEN.");
       const health = await probeIpfs();
       pushLog(health.ok ? "ok" : "warn", `ipfs lambda /health → ${health.ok ? "ok" : "fail"}`);
+
+      if (fromCompress && compressJobId) {
+        setStage("prepare", "done", "using your compressed copy");
+        setStage("s3-upload", "done", "already on our servers");
+        setStage("pin-ipfs", "active");
+        pushLog("info", "adding your compressed copy to IPFS…");
+        const staged = await stageCompressed({ data: { id: compressJobId } });
+        setStage("pin-ipfs", "done", `cid: ${staged.cid.slice(0, 14)}…`);
+        await finishPinned(staged.cid, staged.sizeBytes, staged.mimeType);
+        return;
+      }
+      if (!file) return;
 
       setStage("prepare", "active");
       pushLog("info", "computing local CID in a Web Worker…");
@@ -554,47 +622,7 @@ export function S3VideoUpload({
       const canonicalCid = pinned.fileCid ?? cids.v1;
       setStage("pin-ipfs", "done", `cid: ${canonicalCid.slice(0, 14)}…`);
 
-      setStage("register", "active");
-      // Read wallet synchronously at submit time — the `address` from
-      // useWallet() hydrates from localStorage inside a useEffect and can
-      // be stale/null on the first render, which was causing logged-in
-      // users to have their uploads silently registered as anonymous.
-      const submitWallet = address ?? getWallet();
-      const result = await register({
-        data: {
-          wallet: submitWallet ?? undefined,
-          cid: canonicalCid,
-          title, description,
-          sizeBytes: file.size,
-          mimeType: file.type || "video/mp4",
-          months: 1,
-          thumbnailCid: thumbnailCid ?? undefined,
-          nsfw,
-          draftId: draftRef.current?.id,
-          draftToken: draftRef.current?.token,
-        },
-      });
-      pushLog("ok", `registered · ${result.chainStatus}`);
-      setStage("register", "done",
-        result.chainStatus === "stamp_failed"
-          ? "Saved · chain stamp queued for retry"
-          : "Row saved · TXC stamp broadcast");
-      if (!submitWallet) recordAnonUpload(result.cid, title);
-      qc.invalidateQueries({ queryKey: ["recent-videos"] });
-      setResultCid(result.cid);
-
-      setStage("transcode", "active", "queueing MediaConvert job…");
-      try {
-        const { jobId } = await startTx({ data: { cid: canonicalCid } });
-        pushLog("ok", `MediaConvert job queued · ${jobId}`);
-        setStage("transcode", "active", `job ${jobId}`);
-        setStage("pin-hls", "pending", "queued — will start after transcode finishes");
-        saveInflight({ cid: result.cid, jobId, startedAt: Date.now() });
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Could not start transcode";
-        pushLog("err", `startTranscode failed: ${msg}`);
-        setStage("transcode", "error", msg);
-      }
+      await finishPinned(canonicalCid, file.size, file.type || "video/mp4");
     } catch (err) {
       console.error(err);
       const dup = parseDuplicateCidError(err);
@@ -637,7 +665,18 @@ export function S3VideoUpload({
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="space-y-2">
           <Label className="font-mono text-xs">VIDEO FILE</Label>
-          <label
+          {compressJobId && (
+            <div className="border border-primary/60 bg-primary/5 rounded-sm p-4 text-sm">
+              {fromCompress ? (
+                <>Using your compressed video ({compressInfo?.preset} · {formatBytes(compressInfo?.outputBytes ?? 0)}). Add a title below and press upload — no need to download it first.</>
+              ) : compressInfo ? (
+                <>That compression isn't finished yet — come back when it says done.</>
+              ) : (
+                <>Loading your compressed video…</>
+              )}
+            </div>
+          )}
+          {!fromCompress && <label
             className={`block border-2 border-dashed rounded-sm p-8 cursor-pointer transition-colors bg-card ${
               isDragging ? "border-primary bg-primary/5" : "border-border hover:border-primary"
             }`}
@@ -678,7 +717,7 @@ export function S3VideoUpload({
                 </div>
               </div>
             )}
-          </label>
+          </label>}
         </div>
 
         <div className="space-y-2">
@@ -721,7 +760,7 @@ export function S3VideoUpload({
           </div>
         </label>
 
-        <Button type="submit" disabled={!file || !title || tooBig || running}
+        <Button type="submit" disabled={(!file && !fromCompress) || !title || tooBig || running}
           className="w-full font-mono" size="lg">
           {running ? (
             <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Running pipeline…</>
