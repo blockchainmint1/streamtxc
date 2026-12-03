@@ -326,6 +326,55 @@ export type Database = {
         }
         Relationships: []
       }
+      compress_jobs: {
+        Row: {
+          content_type: string | null
+          created_at: string
+          error: string | null
+          id: string
+          job_id: string | null
+          output_bytes: number | null
+          output_key: string
+          preset: string
+          source_bytes: number | null
+          source_key: string
+          status: string
+          updated_at: string
+          wallet: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_type?: string | null
+          created_at?: string
+          error?: string | null
+          id: string
+          job_id?: string | null
+          output_bytes?: number | null
+          output_key: string
+          preset: string
+          source_bytes?: number | null
+          source_key: string
+          status?: string
+          updated_at?: string
+          wallet: string
+        }
+        Update: {
+          content_type?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          job_id?: string | null
+          output_bytes?: number | null
+          output_key?: string
+          preset?: string
+          source_bytes?: number | null
+          source_key?: string
+          status?: string
+          updated_at?: string
+          wallet?: string
+        }
+        Relationships: []
+      }
       creator_credits: {
         Row: {
           credits: number

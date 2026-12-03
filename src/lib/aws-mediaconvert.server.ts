@@ -319,6 +319,113 @@ function audioOnlyGroup(hlsPrefix: string) {
   };
 }
 
+export interface CompressJobOpts {
+  inputUri: string;
+  /** S3 prefix, e.g. s3://bucket/compress/<id>/ — output lands as compressed.mp4 */
+  outputPrefix: string;
+  /** Round-tripped as userMetadata.videoId; use the `compress:` prefix so the HLS webhook ignores it. */
+  videoId: string;
+  width: number;
+  height: number;
+  maxBitrate: number;
+  audioBitrate: number;
+}
+
+/**
+ * One-shot "make this file smaller" job: a single H.264/AAC MP4 rendition,
+ * no HLS ladder, no IPFS. The deliverable is a downloadable file.
+ */
+export async function startCompressTranscode(opts: CompressJobOpts): Promise<{ jobId: string }> {
+  const endpoint = process.env.AWS_MEDIACONVERT_ENDPOINT;
+  const roleArn = process.env.AWS_MEDIACONVERT_ROLE_ARN;
+  if (!endpoint || !roleArn) {
+    throw new Error("AWS_MEDIACONVERT_ENDPOINT and AWS_MEDIACONVERT_ROLE_ARN required");
+  }
+
+  const body = {
+    Role: roleArn,
+    UserMetadata: { videoId: opts.videoId, mode: "compress" },
+    Settings: {
+      Inputs: [
+        {
+          FileInput: opts.inputUri,
+          AudioSelectors: { "Audio Selector 1": { DefaultSelection: "DEFAULT" } },
+          VideoSelector: {},
+          TimecodeSource: "ZEROBASED",
+        },
+      ],
+      OutputGroups: [
+        {
+          Name: "Compressed",
+          OutputGroupSettings: {
+            Type: "FILE_GROUP_SETTINGS",
+            FileGroupSettings: { Destination: opts.outputPrefix },
+          },
+          Outputs: [
+            {
+              NameModifier: "compressed",
+              ContainerSettings: {
+                Container: "MP4",
+                Mp4Settings: {
+                  CslgAtom: "INCLUDE",
+                  FreeSpaceBox: "EXCLUDE",
+                  MoovPlacement: "PROGRESSIVE_DOWNLOAD",
+                },
+              },
+              VideoDescription: {
+                Width: opts.width,
+                Height: opts.height,
+                // Fit inside the box, keep the source aspect ratio (letterbox
+                // rather than stretch), and never change the source frame rate.
+                ScalingBehavior: "DEFAULT",
+                CodecSettings: {
+                  Codec: "H_264",
+                  H264Settings: {
+                    RateControlMode: "QVBR",
+                    MaxBitrate: opts.maxBitrate,
+                    QvbrSettings: { QvbrQualityLevel: 7 },
+                    SceneChangeDetect: "TRANSITION_DETECTION",
+                    GopSize: 60,
+                    GopSizeUnits: "FRAMES",
+                    CodecProfile: "MAIN",
+                    FramerateControl: "INITIALIZE_FROM_SOURCE",
+                  },
+                },
+              },
+              AudioDescriptions: [
+                {
+                  CodecSettings: {
+                    Codec: "AAC",
+                    AacSettings: {
+                      Bitrate: opts.audioBitrate,
+                      CodingMode: "CODING_MODE_2_0",
+                      SampleRate: 48000,
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  };
+
+  const client = aws();
+  const res = await client.fetch(`${endpoint.replace(/\/$/, "")}/2017-08-29/jobs`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`MediaConvert compress job failed [${res.status}]: ${text}`);
+  }
+  const json = (await res.json()) as { job?: { id?: string } };
+  if (!json.job?.id) throw new Error("MediaConvert returned no job id");
+  return { jobId: json.job.id };
+}
+
 export interface JobDescription {
   job?: {
     id?: string;

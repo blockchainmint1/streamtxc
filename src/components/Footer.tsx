@@ -35,6 +35,7 @@ export function Footer() {
           >
             secured by TXC
           </a>
+          <Link to="/compress" className="hover:text-foreground transition-colors">compress a video</Link>
           <Link to="/privacy" className="hover:text-foreground transition-colors">privacy</Link>
           <Link to="/terms" className="hover:text-foreground transition-colors">terms</Link>
           <Link to="/api" className="hover:text-foreground transition-colors">api</Link>

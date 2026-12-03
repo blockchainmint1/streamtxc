@@ -62,6 +62,10 @@ export const Route = createFileRoute("/api/public/hooks/mediaconvert")({
         // Meeting-recording publishes are finished by the meeting-recordings tick.
         if (cid.startsWith("meet:")) return new Response("ok");
 
+        // /compress jobs deliver a downloadable file to the person who asked;
+        // they are never pinned to IPFS and have no videos row.
+        if (cid.startsWith("compress:")) return new Response("ok");
+
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
         // Audio-only backfill jobs: skip HLS pinning entirely; the only

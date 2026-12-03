@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as ApiRouteImport } from './routes/api'
 import { Route as BrandRouteImport } from './routes/brand'
+import { Route as CompressRouteImport } from './routes/compress'
 import { Route as ManageRouteImport } from './routes/manage'
 import { Route as ManifestoRouteImport } from './routes/manifesto'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -80,6 +81,11 @@ const ApiRoute = ApiRouteImport.update({
 const BrandRoute = BrandRouteImport.update({
   id: '/brand',
   path: '/brand',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompressRoute = CompressRouteImport.update({
+  id: '/compress',
+  path: '/compress',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ManageRoute = ManageRouteImport.update({
@@ -347,6 +353,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/api': typeof ApiRouteWithChildren
   '/brand': typeof BrandRoute
+  '/compress': typeof CompressRoute
   '/manage': typeof ManageRoute
   '/manifesto': typeof ManifestoRoute
   '/privacy': typeof PrivacyRoute
@@ -401,6 +408,7 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/api': typeof ApiRouteWithChildren
   '/brand': typeof BrandRoute
+  '/compress': typeof CompressRoute
   '/manage': typeof ManageRoute
   '/manifesto': typeof ManifestoRoute
   '/privacy': typeof PrivacyRoute
@@ -456,6 +464,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/api': typeof ApiRouteWithChildren
   '/brand': typeof BrandRoute
+  '/compress': typeof CompressRoute
   '/manage': typeof ManageRoute
   '/manifesto': typeof ManifestoRoute
   '/privacy': typeof PrivacyRoute
@@ -512,6 +521,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/api'
     | '/brand'
+    | '/compress'
     | '/manage'
     | '/manifesto'
     | '/privacy'
@@ -566,6 +576,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/api'
     | '/brand'
+    | '/compress'
     | '/manage'
     | '/manifesto'
     | '/privacy'
@@ -620,6 +631,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/api'
     | '/brand'
+    | '/compress'
     | '/manage'
     | '/manifesto'
     | '/privacy'
@@ -675,6 +687,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   ApiRoute: typeof ApiRouteWithChildren
   BrandRoute: typeof BrandRoute
+  CompressRoute: typeof CompressRoute
   ManageRoute: typeof ManageRoute
   ManifestoRoute: typeof ManifestoRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -723,6 +736,13 @@ declare module '@tanstack/react-router' {
       path: '/brand'
       fullPath: '/brand'
       preLoaderRoute: typeof BrandRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compress': {
+      id: '/compress'
+      path: '/compress'
+      fullPath: '/compress'
+      preLoaderRoute: typeof CompressRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/manage': {
@@ -1157,6 +1177,7 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   ApiRoute: ApiRouteWithChildren,
   BrandRoute: BrandRoute,
+  CompressRoute: CompressRoute,
   ManageRoute: ManageRoute,
   ManifestoRoute: ManifestoRoute,
   PrivacyRoute: PrivacyRoute,

@@ -141,6 +141,20 @@
       "when": 1796056726944,
       "tag": "0019_email_send_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796311806652,
+      "tag": "0020_create_compress_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796311925302,
+      "tag": "0021_lock_compress_jobs_to_service_role",
+      "breakpoints": true
     }
   ]
 }

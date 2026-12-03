@@ -135,6 +135,13 @@ function UploadPage() {
           )}
 
           <TabsContent value="file">
+            <p className="text-xs text-muted-foreground mb-3">
+              File too big?{" "}
+              <Link to="/compress" className="text-primary hover:underline">
+                Compress it first
+              </Link>{" "}
+              — no software to install.
+            </p>
             <S3VideoUpload showLogByDefault={false} destination="v2" />
           </TabsContent>
 
