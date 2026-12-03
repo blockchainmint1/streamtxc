@@ -42,7 +42,7 @@ describe("compress size limits", () => {
     expect(isCompressPreset("480p")).toBe(true);
     expect(isCompressPreset("360p")).toBe(true);
     expect(isCompressPreset("1080p")).toBe(false);
-    expect(isCompressPreset(""));
+    expect(isCompressPreset("")).toBe(false);
     expect(isCompressPreset(null)).toBe(false);
     expect(isCompressPreset(undefined)).toBe(false);
   });
@@ -125,5 +125,27 @@ describe("compress result", () => {
 
   test("missing sizes never claim a saving", () => {
     expect(compressResultVerdict(null, null).worthIt).toBe(false);
+  });
+});
+
+describe("compress pricing", () => {
+  const GIB = 1024 * 1024 * 1024;
+  test("price is 5x our cost, within the 3x-10x band", async () => {
+    const r = await import("./compress-rules");
+    const ratio = r.COMPRESS_PRICE_USD_PER_GIB / r.COMPRESS_COST_USD_PER_GIB;
+    expect(ratio).toBeGreaterThanOrEqual(3);
+    expect(ratio).toBeLessThanOrEqual(10);
+  });
+  test("a 4 GiB file costs $10", async () => {
+    const { compressPriceUsd } = await import("./compress-rules");
+    expect(compressPriceUsd(4 * GIB, "Tsomeone", "Tadmin")).toBe(10);
+  });
+  test("tiny files pay the minimum", async () => {
+    const { compressPriceUsd } = await import("./compress-rules");
+    expect(compressPriceUsd(1_000_000, "Tsomeone", "Tadmin")).toBe(0.25);
+  });
+  test("admin compresses free", async () => {
+    const { compressPriceUsd } = await import("./compress-rules");
+    expect(compressPriceUsd(4 * GIB, "Tadmin", "Tadmin")).toBe(0);
   });
 });

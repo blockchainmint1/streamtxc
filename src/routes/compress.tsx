@@ -302,6 +302,10 @@ function CompressTool() {
             <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
               Target size
             </p>
+            <p className="text-xs text-muted-foreground">
+              Price: about $2.50 in TXC per GB of original video (minimum $0.25), taken from your
+              prepaid live balance when compression starts. If it fails, you get it back.
+            </p>
             <div className="grid sm:grid-cols-3 gap-3">
               {(Object.keys(COMPRESS_PRESETS) as CompressPreset[]).map((key) => {
                 const p = COMPRESS_PRESETS[key];

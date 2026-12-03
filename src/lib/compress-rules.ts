@@ -119,3 +119,17 @@ export function compressResultVerdict(
   const savedPercent = src > 0 ? Math.round((savedBytes / src) * 100) : 0;
   return { savedBytes, savedPercent, worthIt: savedBytes > 0 };
 }
+
+/** Our Amazon cost is about $0.50 per GiB of original video (transcode + storage + transfer). */
+export const COMPRESS_COST_USD_PER_GIB = 0.5;
+/** We charge 5x cost — inside the 3x–10x band the owner set. */
+export const COMPRESS_PRICE_USD_PER_GIB = 2.5;
+/** Smallest charge for any compression. */
+export const COMPRESS_MIN_PRICE_USD = 0.25;
+
+/** USD price for compressing a file of this size; the admin wallet pays nothing. */
+export function compressPriceUsd(sourceBytes: number, wallet: string | null | undefined, adminWallet: string): number {
+  if (wallet && wallet === adminWallet) return 0;
+  const gib = Math.max(0, Number.isFinite(sourceBytes) ? sourceBytes : 0) / (1024 * 1024 * 1024);
+  return Math.max(COMPRESS_MIN_PRICE_USD, Math.round(gib * COMPRESS_PRICE_USD_PER_GIB * 100) / 100);
+}
