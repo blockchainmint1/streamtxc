@@ -171,7 +171,12 @@ export const startCompress = createServerFn({ method: "POST" })
     }
 
     const { headObject } = await import("./aws-s3.server");
-    const meta = await headObject(e.inputBucket!, row.source_key);
+    // A missing file can come back as "denied" rather than "not found";
+    // either way the upload isn't there, so say that in plain words.
+    const meta = await headObject(e.inputBucket!, row.source_key).catch((err: unknown) => {
+      console.error("[compress] source check failed", row.id, err);
+      return null;
+    });
     if (!meta || meta.size < MIN_COMPRESS_BYTES) {
       throw new Error("The upload didn't finish — try sending the file again");
     }
@@ -197,7 +202,7 @@ export const startCompress = createServerFn({ method: "POST" })
     const preset: CompressPreset = isCompressPreset(row.preset) ? row.preset : "720p";
     const p = COMPRESS_PRESETS[preset];
     const { startCompressTranscode } = await import("./aws-mediaconvert.server");
-    const { jobId } = await startCompressTranscode({
+    const started = await startCompressTranscode({
       inputUri: `s3://${e.inputBucket}/${row.source_key}`,
       outputPrefix: `s3://${e.outputBucket}/compress/${row.id}/`,
       videoId: `compress:${row.id}`,
@@ -205,7 +210,12 @@ export const startCompress = createServerFn({ method: "POST" })
       height: p.height,
       maxBitrate: p.maxBitrate,
       audioBitrate: p.audioBitrate,
+    }).catch((err: unknown) => {
+      // Keep the provider's wording in server logs only.
+      console.error("[compress] MediaConvert start failed", row.id, err);
+      throw new Error("We couldn't start the compression. Your upload is safe — try Start again in a minute.");
     });
+    const { jobId } = started;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin
