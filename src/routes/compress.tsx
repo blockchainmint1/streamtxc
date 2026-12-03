@@ -437,7 +437,8 @@ function CompressTool() {
           </p>
           <div className="border border-border rounded-sm divide-y divide-border">
             {recent.map((row) => (
-              <div key={row.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+              <div key={row.id} className="px-4 py-3 text-sm space-y-2">
+              <div className="flex items-center gap-3">
                 <span className="font-mono text-xs truncate flex-1">{row.id}</span>
                 <span className="font-mono text-xs text-muted-foreground">{row.preset}</span>
                 <span className="font-mono text-xs text-muted-foreground">
@@ -465,10 +466,62 @@ function CompressTool() {
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>
+              {row.status !== "done" && row.status !== "failed" ? (
+                <RowProgress
+                  id={row.id}
+                  check={checkJob}
+                  onFinished={loadRecent}
+                />
+              ) : null}
+              </div>
             ))}
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function RowProgress({
+  id,
+  check,
+  onFinished,
+}: {
+  id: string;
+  check: (args: { data: { id: string } }) => Promise<unknown>;
+  onFinished: () => void;
+}) {
+  const [pct, setPct] = useState<number | null>(null);
+  const finishedRef = useRef(onFinished);
+  finishedRef.current = onFinished;
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      try {
+        const s = (await check({ data: { id } })) as StatusShape | null;
+        if (!alive || !s) return;
+        if (s.status === "done" || s.status === "failed") {
+          finishedRef.current();
+          return;
+        }
+        setPct(s.percent ?? 0);
+      } catch {
+        /* keep last value */
+      }
+    };
+    tick();
+    const t = window.setInterval(tick, 10000);
+    return () => {
+      alive = false;
+      window.clearInterval(t);
+    };
+  }, [id, check]);
+  return (
+    <div className="flex items-center gap-3">
+      <Progress value={pct ?? 0} className="h-2 flex-1" />
+      <span className="font-mono text-xs text-muted-foreground w-12 text-right">
+        {pct === null ? "…" : `${Math.round(pct)}%`}
+      </span>
     </div>
   );
 }
