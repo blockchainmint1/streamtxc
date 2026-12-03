@@ -340,6 +340,7 @@ export type Database = {
           source_key: string
           status: string
           updated_at: string
+          upload_cid: string | null
           wallet: string
         }
         ComputedFields: never
@@ -356,6 +357,7 @@ export type Database = {
           source_key: string
           status?: string
           updated_at?: string
+          upload_cid?: string | null
           wallet: string
         }
         Update: {
@@ -371,6 +373,7 @@ export type Database = {
           source_key?: string
           status?: string
           updated_at?: string
+          upload_cid?: string | null
           wallet?: string
         }
         Relationships: []

@@ -14,6 +14,7 @@ Public repository — keep this list free of personal names, emails, wallet labe
 - [ ] Timed closed captions (.vtt) — needs a transcription service that returns timings.
 
 ## Done
+- Audited renewal history correction verified (no legacy rows needed changes); compression start and repeated upload handoffs hardened, with 159 checks passing.
 - Wallet sign-in, Honest.Money SSO with permanent member IDs, HME Wallet branch filing and on-chain records (JSON on IPFS, compact pointer on chain).
 - Historical on-chain record supplements (append-only; originals preserved).
 - Team meetings at /meet: named rooms, waiting room, join sounds, view-only links, live-stream hand-off, recording and AI notes, prepaid TXC billing.

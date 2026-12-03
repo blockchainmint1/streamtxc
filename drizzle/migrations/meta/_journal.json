@@ -169,6 +169,13 @@
       "when": 1796315465104,
       "tag": "0023_videos_listed_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796318033012,
+      "tag": "0024_remember_compressed_upload_cid",
+      "breakpoints": true
     }
   ]
 }

@@ -71,6 +71,7 @@ interface CompressJobRow {
   output_bytes: number | null;
   status: string;
   job_id: string | null;
+  upload_cid: string | null;
   error: string | null;
   created_at: string;
 }
@@ -80,7 +81,7 @@ async function loadOwnJob(id: string, wallet: string | null): Promise<CompressJo
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: row, error } = await supabaseAdmin
     .from("compress_jobs")
-    .select("id, wallet, preset, content_type, source_key, output_key, source_bytes, output_bytes, status, job_id, error, created_at")
+    .select("id, wallet, preset, content_type, source_key, output_key, source_bytes, output_bytes, status, job_id, upload_cid, error, created_at")
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -264,7 +265,8 @@ export const startCompress = createServerFn({ method: "POST" })
         error: null,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", row.id);
+      .eq("id", row.id)
+      .eq("status", "starting");
 
     return { jobId, already: false as const, priceTxc };
   });
@@ -409,6 +411,9 @@ export const stageCompressedForUpload = createServerFn({ method: "POST" })
     if (!e.inputBucket || !e.outputBucket) throw new Error("Compression isn't set up");
     const row = await loadOwnJob(data.id, context.wallet);
     if (row.status !== "done" || !row.output_bytes) throw new Error("That compression isn't finished yet");
+    if (row.upload_cid) {
+      return { cid: row.upload_cid, sizeBytes: Number(row.output_bytes), mimeType: "video/mp4" };
+    }
     const token = process.env.IPFS_LAMBDA_TOKEN;
     if (!token) throw new Error("IPFS isn't set up");
     const { callPinLambda } = await import("./ipfs-lambda.functions");
@@ -420,6 +425,17 @@ export const stageCompressedForUpload = createServerFn({ method: "POST" })
     const have = await headObject(e.inputBucket, inputKey).catch(() => null);
     if (!have || have.size !== row.output_bytes) {
       await copyObject({ srcBucket: e.outputBucket, srcKey: row.output_key, dstBucket: e.inputBucket, dstKey: inputKey });
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error: saveErr } = await supabaseAdmin
+      .from("compress_jobs")
+      .update({ upload_cid: cid })
+      .eq("id", row.id)
+      .eq("wallet", row.wallet)
+      .is("upload_cid", null);
+    if (saveErr) {
+      console.error("[compress] could not save upload handoff", row.id, saveErr);
+      throw new Error("Could not remember the compressed copy — try again");
     }
     return { cid, sizeBytes: Number(row.output_bytes), mimeType: "video/mp4" };
   });

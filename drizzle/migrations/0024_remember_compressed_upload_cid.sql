@@ -1,0 +1,1 @@
+ALTER TABLE public.compress_jobs ADD COLUMN upload_cid TEXT;
