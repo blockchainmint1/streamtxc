@@ -70,3 +70,20 @@ export async function settleCompressFromEvent(
     await settleCompressJob(id, "done", meta.size, null);
   }
 }
+
+/** Jobs stuck in "starting" this long never reached Amazon: fail and refund them. */
+export const COMPRESS_STARTING_STALE_MS = 10 * 60_000;
+
+/** Every-minute tick: fail + refund jobs that died between the claim and the Amazon start. */
+export async function sweepStuckCompressJobs(now = Date.now()): Promise<number> {
+  const cutoff = new Date(now - COMPRESS_STARTING_STALE_MS).toISOString();
+  const { data: stuck } = await supabaseAdmin
+    .from("compress_jobs")
+    .update({ status: "failed", error: "Compression didn't start — you've been refunded", updated_at: new Date(now).toISOString() })
+    .eq("status", "starting")
+    .is("job_id", null)
+    .lt("updated_at", cutoff)
+    .select("id, wallet");
+  for (const row of stuck ?? []) await refundCompressCharge(row.id, row.wallet);
+  return stuck?.length ?? 0;
+}

@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from "bun:test";
-import { renewalSettlement } from "./audit-access-rules";
+import { renewalSettlement, renewalChainStatus } from "./audit-access-rules";
 
 const H = 3_600_000;
 
@@ -19,4 +19,11 @@ test("a renewal that disappears from the node is taken back", () => {
 
 test("a renewal that never confirms is taken back after 72 hours", () => {
   expect(renewalSettlement({ found: true, confirmed: false }, 73 * H)).toBe("reverse");
+});
+
+test("renewalChainStatus records a mempool payment as mempool so the watcher can reverse it", () => {
+  expect(renewalChainStatus({ confirmed: false })).toBe("mempool");
+});
+test("renewalChainStatus records a mined payment as confirmed", () => {
+  expect(renewalChainStatus({ confirmed: true })).toBe("confirmed");
 });

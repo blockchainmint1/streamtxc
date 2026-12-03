@@ -17,6 +17,10 @@ export function branchIdentityMatches(wallet: string, identity: string): boolean
 export function renewalPaymentConfirmed(status: { confirmed?: boolean } | undefined): boolean {
   return status !== undefined && typeof status === "object";
 }
+/** Ledger status for a credited renewal: only a mined tx is "confirmed"; mempool rows are left for the payment-watcher to settle. */
+export function renewalChainStatus(status: { confirmed?: boolean } | undefined): "confirmed" | "mempool" {
+  return status?.confirmed === true ? "confirmed" : "mempool";
+}
 /** A mempool-credited renewal that vanishes for this long is treated as dropped or replaced. */
 export const RENEWAL_DROPPED_AFTER_MS = 2 * 3_600_000;
 /** A mempool-credited renewal still unmined after this long is reversed. */

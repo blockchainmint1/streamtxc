@@ -29,7 +29,7 @@ import { verifyMessage, sendToAddress, getPlatformAddress } from "./txc.server";
 import { retryStuckStampForVideo } from "./stamp-retry.server";
 import { quoteUsd, usdToTxc, MAX_UPLOAD_BYTES, MAX_S3_UPLOAD_BYTES, PAYMENT_GRACE_HOURS } from "./fees";
 import { getTxcUsdPrice } from "./txc-price.server";
-import { renewalPaymentConfirmed } from "./audit-access-rules";
+import { renewalPaymentConfirmed, renewalChainStatus } from "./audit-access-rules";
 import { isPlausibleVideo, REAL_VIDEO_LIST_FILTER } from "./security-limits";
 
 /**
@@ -1189,7 +1189,7 @@ export const verifyBulkExtensionTx = createServerFn({ method: "POST" })
         op_return_payload: `sendmany|${paidTxc.toFixed(8)}|${daysAdded}d`,
         from_wallet: payerWallet,
         to_wallet: addr,
-        status: confirmed ? "confirmed" : "mempool",
+        status: renewalChainStatus(tx.status),
         block_hash: tx.status?.block_hash ?? null,
         block_number: tx.status?.block_height ?? null,
         metadata: {

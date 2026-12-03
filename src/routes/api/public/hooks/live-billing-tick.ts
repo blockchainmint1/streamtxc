@@ -176,7 +176,16 @@ export const Route = createFileRoute("/api/public/hooks/live-billing-tick")({
           pushes = { error: err instanceof Error ? err.message : String(err) };
         }
 
-        return Response.json({ ok: true, considered: channels?.length ?? 0, results, warmup, meetings, recordings, pushes });
+        // /compress: refund jobs that were charged but never reached Amazon.
+        let compressSwept: unknown = null;
+        try {
+          const { sweepStuckCompressJobs } = await import("@/lib/compress.server");
+          compressSwept = await sweepStuckCompressJobs();
+        } catch (err) {
+          compressSwept = { error: err instanceof Error ? err.message : String(err) };
+        }
+
+        return Response.json({ ok: true, considered: channels?.length ?? 0, results, warmup, meetings, recordings, pushes, compressSwept });
       },
     },
   },
