@@ -1292,6 +1292,7 @@ export type Database = {
           hls_cid: string | null
           hosting_credit_txc: number
           is_nsfw: boolean
+          listed: boolean
           live_stream_id: string | null
           metadata_cid: string | null
           mime_type: string | null
@@ -1354,6 +1355,7 @@ export type Database = {
           hls_cid?: string | null
           hosting_credit_txc?: number
           is_nsfw?: boolean
+          listed?: boolean
           live_stream_id?: string | null
           metadata_cid?: string | null
           mime_type?: string | null
@@ -1415,6 +1417,7 @@ export type Database = {
           hls_cid?: string | null
           hosting_credit_txc?: number
           is_nsfw?: boolean
+          listed?: boolean
           live_stream_id?: string | null
           metadata_cid?: string | null
           mime_type?: string | null

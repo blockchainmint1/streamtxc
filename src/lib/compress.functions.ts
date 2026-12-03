@@ -166,7 +166,7 @@ export const startCompress = createServerFn({ method: "POST" })
     const e = compressEnv();
     if (!compressConfigured()) throw new Error("Compression is not available right now");
     const row = await loadOwnJob(data.id, context.wallet);
-    if (row.status === "processing" || row.status === "done") {
+    if (row.status !== "uploading") {
       return { jobId: row.job_id ?? null, already: true as const };
     }
 
@@ -181,43 +181,80 @@ export const startCompress = createServerFn({ method: "POST" })
       throw new Error("The upload didn't finish — try sending the file again");
     }
 
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Claim the job before anything costs money: only one click/tab wins.
+    const { data: claimed } = await supabaseAdmin
+      .from("compress_jobs")
+      .update({ status: "starting", updated_at: new Date().toISOString() })
+      .eq("id", row.id)
+      .eq("status", "uploading")
+      .select("id");
+    if (!claimed?.length) return { jobId: null, already: true as const };
+    const release = async () => {
+      await supabaseAdmin
+        .from("compress_jobs")
+        .update({ status: "uploading", updated_at: new Date().toISOString() })
+        .eq("id", row.id)
+        .eq("status", "starting");
+    };
+
     // Charge from the prepaid TXC balance (same one live streaming uses).
     const { compressPriceUsd } = await import("./compress-rules");
     const { ADMIN_WALLET } = await import("./admin");
     const { usdToTxc8 } = await import("./meeting-rules");
     const { getTxcUsdPrice } = await import("./txc-price.server");
     const credits = await import("./live-credits.functions");
+    const { compressLedgerNote } = await import("./compress.server");
+    const note = compressLedgerNote(row.id);
     const priceUsd = compressPriceUsd(meta.size, context.wallet, ADMIN_WALLET);
-    const priceTxc = priceUsd > 0 ? usdToTxc8(priceUsd, (await getTxcUsdPrice()).usd) : 0;
-    if (priceTxc > 0) {
-      await credits.syncDepositsForWallet(context.wallet).catch(() => null);
-      const balance = await credits.computeBalance(context.wallet);
-      if (balance < priceTxc) {
-        throw new Error(
-          `This compression costs ${priceTxc} TXC (about $${priceUsd.toFixed(2)}). Your prepaid balance is ${balance.toFixed(4)} TXC — top up on the Live page first.`,
-        );
+    let priceTxc = 0;
+    try {
+      priceTxc = priceUsd > 0 ? usdToTxc8(priceUsd, (await getTxcUsdPrice()).usd) : 0;
+      if (priceTxc > 0) {
+        await credits.syncDepositsForWallet(context.wallet).catch(() => null);
+        // Charge first, then check: two jobs racing on one balance can't both pass.
+        const { error: chargeErr } = await supabaseAdmin.from("live_credit_ledger").insert({
+          wallet: context.wallet, delta_txc: -priceTxc, kind: "compress", note,
+        });
+        if (chargeErr) throw new Error("We couldn't take payment — try Start again in a minute.");
+        const balance = await credits.computeBalance(context.wallet);
+        if (balance < 0) {
+          await supabaseAdmin.from("live_credit_ledger").delete()
+            .eq("note", note).eq("kind", "compress");
+          throw new Error(
+            `This compression costs ${priceTxc} TXC (about $${priceUsd.toFixed(2)}). Your prepaid balance is ${(balance + priceTxc).toFixed(4)} TXC — top up on the Live page first.`,
+          );
+        }
       }
+    } catch (err) {
+      await release();
+      throw err;
     }
 
     const preset: CompressPreset = isCompressPreset(row.preset) ? row.preset : "720p";
     const p = COMPRESS_PRESETS[preset];
     const { startCompressTranscode } = await import("./aws-mediaconvert.server");
-    const started = await startCompressTranscode({
-      inputUri: `s3://${e.inputBucket}/${row.source_key}`,
-      outputPrefix: `s3://${e.outputBucket}/compress/${row.id}/`,
-      videoId: `compress:${row.id}`,
-      width: p.width,
-      height: p.height,
-      maxBitrate: p.maxBitrate,
-      audioBitrate: p.audioBitrate,
-    }).catch((err: unknown) => {
-      // Keep the provider's wording in server logs only.
+    let jobId: string;
+    try {
+      ({ jobId } = await startCompressTranscode({
+        inputUri: `s3://${e.inputBucket}/${row.source_key}`,
+        outputPrefix: `s3://${e.outputBucket}/compress/${row.id}/`,
+        videoId: `compress:${row.id}`,
+        width: p.width,
+        height: p.height,
+        maxBitrate: p.maxBitrate,
+        audioBitrate: p.audioBitrate,
+      }));
+    } catch (err) {
+      // Keep the provider's wording in server logs only. Nothing ran, so undo the charge.
       console.error("[compress] MediaConvert start failed", row.id, err);
+      if (priceTxc > 0) {
+        await supabaseAdmin.from("live_credit_ledger").delete().eq("note", note).eq("kind", "compress");
+      }
+      await release();
       throw new Error("We couldn't start the compression. Your upload is safe — try Start again in a minute.");
-    });
-    const { jobId } = started;
+    }
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin
       .from("compress_jobs")
       .update({
@@ -228,15 +265,6 @@ export const startCompress = createServerFn({ method: "POST" })
         updated_at: new Date().toISOString(),
       })
       .eq("id", row.id);
-
-    if (priceTxc > 0) {
-      await (supabaseAdmin as any).from("live_credit_ledger").insert({
-        wallet: context.wallet,
-        delta_txc: -priceTxc,
-        kind: "compress",
-        note: `compress ${row.id}`,
-      });
-    }
 
     return { jobId, already: false as const, priceTxc };
   });
@@ -250,28 +278,13 @@ export const getCompressStatus = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const e = compressEnv();
     const row = await loadOwnJob(data.id, context.wallet);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { createPresignedGetUrl } = await import("./aws-s3.server");
 
-    const finish = async (status: string, outputBytes: number | null, error: string | null) => {
-      // A job that fails after being charged gets its TXC back, exactly once.
-      if (status === "failed" && row.status === "processing") {
-        const note = `compress ${row.id}`;
-        const ledger = (supabaseAdmin as any).from("live_credit_ledger");
-        const { data: paid } = await ledger.select("delta_txc,kind").eq("wallet", row.wallet).eq("note", note);
-        const rows = (paid ?? []) as Array<{ delta_txc: number | string; kind: string }>;
-        const charged = rows.filter((r) => r.kind === "compress").reduce((a, r) => a - Number(r.delta_txc), 0);
-        const refunded = rows.some((r) => r.kind === "compress_refund");
-        if (charged > 0 && !refunded) {
-          await (supabaseAdmin as any).from("live_credit_ledger").insert({
-            wallet: row.wallet, delta_txc: charged, kind: "compress_refund", note,
-          });
-        }
+    const finish = async (status: "done" | "failed", outputBytes: number | null, error: string | null) => {
+      if (row.status === "processing") {
+        const { settleCompressJob } = await import("./compress.server");
+        await settleCompressJob(row.id, status, outputBytes, error);
       }
-      await supabaseAdmin
-        .from("compress_jobs")
-        .update({ status, output_bytes: outputBytes, error, updated_at: new Date().toISOString() })
-        .eq("id", row.id);
       return {
         status,
         outputBytes,

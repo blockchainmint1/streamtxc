@@ -86,7 +86,7 @@ export function compressAdmission(
     };
   }
   const inFlight = recent.filter(
-    (j) => j.status === "uploading" || j.status === "processing",
+    (j) => j.status === "uploading" || j.status === "starting" || j.status === "processing",
   );
   if (inFlight.length >= MAX_COMPRESS_IN_FLIGHT) {
     return {

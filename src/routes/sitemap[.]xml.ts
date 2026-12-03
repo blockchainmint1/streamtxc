@@ -42,6 +42,7 @@ export const Route = createFileRoute("/sitemap.xml")({
             .in("status", ["active", "mempool"])
             .is("hidden_at", null)
             .eq("is_nsfw", false)
+            .eq("listed", true)
             .or(REAL_VIDEO_LIST_FILTER)
             .order("created_at", { ascending: false })
             .limit(5000);

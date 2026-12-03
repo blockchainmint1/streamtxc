@@ -538,6 +538,7 @@ export const listRecentVideos = createServerFn({ method: "POST" })
       .in("status", ["active", "mempool"])
       .is("hidden_at", null)
       .eq("is_nsfw", false)
+      .eq("listed", true)
       .or(REAL_VIDEO_LIST_FILTER);
 
     if (sort === "expensive") {
@@ -563,7 +564,8 @@ export const listRecentVideos = createServerFn({ method: "POST" })
         .in("status", ["active", "mempool"])
         .is("hidden_at", null)
         .eq("is_nsfw", false)
-        .or(REAL_VIDEO_LIST_FILTER);
+        .eq("listed", true)
+      .or(REAL_VIDEO_LIST_FILTER);
       const cids = (allRows ?? []).map((r) => r.cid);
       const { data: cmts } = await supabaseAdmin
         .from("comments")
@@ -664,6 +666,7 @@ export const listVideosByOwner = createServerFn({ method: "POST" })
       .eq("owner_wallet", data.wallet)
       .in("status", ["active", "mempool", "unpinned"])
       .is("hidden_at", null)
+      .eq("listed", true)
       .or(REAL_VIDEO_LIST_FILTER)
       .order("created_at", { ascending: false })
       .limit(100);

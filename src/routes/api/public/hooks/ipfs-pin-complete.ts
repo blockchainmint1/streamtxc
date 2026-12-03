@@ -99,7 +99,7 @@ export const Route = createFileRoute("/api/public/hooks/ipfs-pin-complete")({
 
           const { data: stream, error: streamError } = await supabaseAdmin
             .from("live_streams")
-            .select("id, title, owner_wallet, thumbnail_cid")
+            .select("id, title, owner_wallet, thumbnail_cid, listed")
             .eq("id", liveStreamId)
             .eq("archive_transcode_job_id", jobId)
             .maybeSingle();
@@ -185,6 +185,7 @@ export const Route = createFileRoute("/api/public/hooks/ipfs-pin-complete")({
             thumbnail_cid: thumbnailCid,
             source: "live-archive",
             live_stream_id: liveStreamId,
+            listed: stream.listed !== false,
             video_wallet: videoWallet.address,
             derivation_index: videoWallet.derivationIndex,
             tx_hash: stamp.real ? stamp.txid : null,

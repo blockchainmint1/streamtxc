@@ -20,6 +20,7 @@ export const getLiveStreamByWallet = createServerFn({ method: "GET" })
       .select("id,title,hls_url,status,started_at")
       .eq("owner_wallet", data.wallet)
       .in("status", ["starting", "live"])
+      .eq("listed", true)
       .order("started_at", { ascending: false, nullsFirst: false })
       .limit(1);
     if (error) return { stream: null };

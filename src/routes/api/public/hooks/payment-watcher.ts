@@ -35,6 +35,7 @@ import { recordSplitPayout } from "@/lib/chain-events.server";
 import { deliverAlert } from "@/lib/notifications.server";
 import { escapeHtml } from "@/lib/security-limits";
 import { secretMatches } from "@/lib/admin-token";
+import { renewalSettlement } from "@/lib/audit-access-rules";
 
 // How long after expires_at we keep the file pinned before actually
 // removing from IPFS storage. Metadata + DB row stay forever.
@@ -186,7 +187,9 @@ async function handler({ request }: { request: Request }) {
   const boostResults = await processPendingBoosts();
   const pinningResults = await processStuckPinning();
   const backfillResults = await processBackfillHls();
+  const renewalResults = await processProvisionalRenewals();
   return Response.json({
+    renewals: renewalResults,
     ok: true,
     videos: videoResults,
     comments: commentResults,
@@ -1128,4 +1131,90 @@ async function processPendingBoosts() {
   }
 
   return { scanned: pending?.length ?? 0, results };
+}
+/**
+ * Renewals are credited as soon as the TX reaches the mempool. Here we keep
+ * them once mined, or take the days back if the TX is dropped/replaced or
+ * never confirms (see renewalSettlement).
+ */
+async function processProvisionalRenewals() {
+  const results: Array<Record<string, unknown>> = [];
+  const { data: rows } = await supabaseAdmin
+    .from("chain_events")
+    .select("id, video_cid, tx_hash, created_at, metadata")
+    .eq("event_type", "R")
+    .eq("status", "mempool")
+    .contains("metadata", { source: "bulk-extend" })
+    .order("created_at", { ascending: true })
+    .limit(50);
+  if (!rows?.length) return results;
+  const base = process.env.TXC_MEMPOOL_URL || "https://mempool.texitcoin.org";
+  const txCache = new Map<string, { found: boolean; confirmed: boolean; block_hash?: string; block_height?: number } | null>();
+
+  for (const ev of rows) {
+    if (!ev.tx_hash) continue;
+    let tx = txCache.get(ev.tx_hash);
+    if (tx === undefined) {
+      try {
+        const res = await fetch(`${base}/api/tx/${ev.tx_hash}/status`);
+        if (res.status === 404 || res.status === 400) tx = { found: false, confirmed: false };
+        else if (res.ok) {
+          const st = (await res.json()) as { confirmed?: boolean; block_hash?: string; block_height?: number };
+          tx = { found: true, confirmed: !!st.confirmed, block_hash: st.block_hash, block_height: st.block_height };
+        } else tx = null; // node trouble — never reverse on an error
+      } catch {
+        tx = null;
+      }
+      txCache.set(ev.tx_hash, tx);
+    }
+    if (!tx) continue;
+
+    const verdict = renewalSettlement(tx, Date.now() - Date.parse(ev.created_at));
+    if (verdict === "wait") continue;
+    if (verdict === "confirm") {
+      await supabaseAdmin
+        .from("chain_events")
+        .update({ status: "confirmed", block_hash: tx.block_hash ?? null, block_number: tx.block_height ?? null })
+        .eq("id", ev.id)
+        .eq("status", "mempool");
+      results.push({ cid: ev.video_cid, action: "renewal_confirmed" });
+      continue;
+    }
+
+    // Reverse: claim the row first so two ticks can't both roll back.
+    const { data: claimed } = await supabaseAdmin
+      .from("chain_events")
+      .update({ status: "reversed" })
+      .eq("id", ev.id)
+      .eq("status", "mempool")
+      .select("id");
+    if (!claimed?.length) continue;
+    const meta = (ev.metadata ?? {}) as { days_added?: number };
+    const days = Math.max(0, Math.floor(Number(meta.days_added) || 0));
+    const { data: pay } = await supabaseAdmin
+      .from("payments")
+      .select("id, months_prepaid")
+      .eq("mock_tx_hash", ev.tx_hash)
+      .eq("video_cid", ev.video_cid)
+      .maybeSingle();
+    const { data: v } = await supabaseAdmin
+      .from("videos")
+      .select("expires_at, months_prepaid")
+      .eq("cid", ev.video_cid)
+      .maybeSingle();
+    if (v) {
+      const exp = new Date(v.expires_at);
+      exp.setDate(exp.getDate() - days);
+      await supabaseAdmin
+        .from("videos")
+        .update({
+          expires_at: exp.toISOString(),
+          months_prepaid: Math.max(0, (v.months_prepaid ?? 0) - (pay?.months_prepaid ?? 0)),
+        })
+        .eq("cid", ev.video_cid);
+    }
+    if (pay) await supabaseAdmin.from("payments").delete().eq("id", pay.id);
+    results.push({ cid: ev.video_cid, action: "renewal_reversed", days });
+  }
+  return results;
 }

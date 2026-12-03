@@ -64,7 +64,11 @@ export const Route = createFileRoute("/api/public/hooks/mediaconvert")({
 
         // /compress jobs deliver a downloadable file to the person who asked;
         // they are never pinned to IPFS and have no videos row.
-        if (cid.startsWith("compress:")) return new Response("ok");
+        if (cid.startsWith("compress:")) {
+          const { settleCompressFromEvent } = await import("@/lib/compress.server");
+          await settleCompressFromEvent(cid.slice("compress:".length), status, detail.errorMessage);
+          return new Response("ok");
+        }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 

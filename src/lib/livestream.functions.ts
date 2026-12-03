@@ -47,6 +47,8 @@ export const setLiveStreamListed = createServerFn({ method: "POST" })
     if (!row || (row.owner_wallet !== context.wallet && context.wallet !== ADMIN_WALLET)) throw new Error("Forbidden");
     const { error } = await supabaseAdmin.from("live_streams").update({ listed: data.listed }).eq("id", data.id);
     if (error) throw new Error(error.message);
+    // The replay follows the stream: hidden streams leave hidden replays.
+    await supabaseAdmin.from("videos").update({ listed: data.listed }).eq("live_stream_id", data.id);
     return { ok: true };
   });
 

@@ -1,0 +1,22 @@
+/// <reference types="bun" />
+import { expect, test } from "bun:test";
+import { renewalSettlement } from "./audit-access-rules";
+
+const H = 3_600_000;
+
+test("a mined renewal is kept", () => {
+  expect(renewalSettlement({ found: true, confirmed: true }, 5 * 60_000)).toBe("confirm");
+});
+
+test("a renewal still in the mempool waits", () => {
+  expect(renewalSettlement({ found: true, confirmed: false }, 10 * H)).toBe("wait");
+});
+
+test("a renewal that disappears from the node is taken back", () => {
+  expect(renewalSettlement({ found: false, confirmed: false }, 30 * 60_000)).toBe("wait");
+  expect(renewalSettlement({ found: false, confirmed: false }, 3 * H)).toBe("reverse");
+});
+
+test("a renewal that never confirms is taken back after 72 hours", () => {
+  expect(renewalSettlement({ found: true, confirmed: false }, 73 * H)).toBe("reverse");
+});

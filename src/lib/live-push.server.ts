@@ -15,7 +15,7 @@ export async function runLivePushTick() {
   const owners = [...new Set((targets ?? []).map((t: any) => t.owner_wallet as string))];
   await Promise.all(owners.map(async (w) => {
     const { data } = await db.from("live_streams")
-      .select("id, title, started_at").eq("owner_wallet", w).eq("status", "live")
+      .select("id, title, started_at").eq("owner_wallet", w).eq("status", "live").eq("listed", true)
       .order("started_at", { ascending: false, nullsFirst: false }).limit(1).maybeSingle();
     liveCache.set(w as string, data ?? null);
     const { data: room } = await db.from("meeting_rooms").select("id").eq("owner_wallet", w)
@@ -26,7 +26,7 @@ export async function runLivePushTick() {
   await Promise.all((targets ?? []).map(async (t: any) => {
     if (!liveCache.has(t.owner_wallet)) {
       const { data } = await db.from("live_streams")
-        .select("id, title, started_at").eq("owner_wallet", t.owner_wallet).eq("status", "live")
+        .select("id, title, started_at").eq("owner_wallet", t.owner_wallet).eq("status", "live").eq("listed", true)
         .order("started_at", { ascending: false, nullsFirst: false }).limit(1).maybeSingle();
       liveCache.set(t.owner_wallet, data ?? null);
     }

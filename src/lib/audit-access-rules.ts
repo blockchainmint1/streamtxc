@@ -17,3 +17,21 @@ export function branchIdentityMatches(wallet: string, identity: string): boolean
 export function renewalPaymentConfirmed(status: { confirmed?: boolean } | undefined): boolean {
   return status !== undefined && typeof status === "object";
 }
+/** A mempool-credited renewal that vanishes for this long is treated as dropped or replaced. */
+export const RENEWAL_DROPPED_AFTER_MS = 2 * 3_600_000;
+/** A mempool-credited renewal still unmined after this long is reversed. */
+export const RENEWAL_UNCONFIRMED_LIMIT_MS = 72 * 3_600_000;
+
+/**
+ * Settle a renewal credited from the mempool: keep it once mined (1 block),
+ * take the days back if the TX disappears or never confirms.
+ */
+export function renewalSettlement(
+  tx: { found: boolean; confirmed: boolean },
+  ageMs: number,
+): "confirm" | "wait" | "reverse" {
+  if (tx.found && tx.confirmed) return "confirm";
+  if (!tx.found && ageMs >= RENEWAL_DROPPED_AFTER_MS) return "reverse";
+  if (ageMs >= RENEWAL_UNCONFIRMED_LIMIT_MS) return "reverse";
+  return "wait";
+}
