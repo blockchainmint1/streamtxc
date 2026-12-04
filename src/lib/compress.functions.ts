@@ -174,10 +174,23 @@ export const startCompress = createServerFn({ method: "POST" })
     const { headObject } = await import("./aws-s3.server");
     // A missing file can come back as "denied" rather than "not found";
     // either way the upload isn't there, so say that in plain words.
-    const meta = await headObject(e.inputBucket!, row.source_key).catch((err: unknown) => {
+    let meta = await headObject(e.inputBucket!, row.source_key).catch((err: unknown) => {
       console.error("[compress] source check failed", row.id, err);
       return null;
     });
+    if (!meta) {
+      // The server's HEAD can be refused even when the file is there; listing
+      // the job's folder is allowed and reports the real size.
+      const { listObjectsWithMeta } = await import("./aws-s3.server");
+      const found = await listObjectsWithMeta(e.inputBucket!, row.source_key).catch(
+        (err: unknown) => {
+          console.error("[compress] source list failed", row.id, err);
+          return [];
+        },
+      );
+      const hit = found.find((o) => o.key === row.source_key);
+      if (hit) meta = { size: hit.size, contentType: null, etag: null };
+    }
     if (!meta || meta.size < MIN_COMPRESS_BYTES) {
       throw new Error("The upload didn't finish — try sending the file again");
     }
