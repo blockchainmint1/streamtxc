@@ -1168,6 +1168,14 @@ export const verifyBulkExtensionTx = createServerFn({ method: "POST" })
         .update({
           expires_at: newExpiresAt,
           months_prepaid: (v.months_prepaid ?? 0) + Math.floor(monthsPaid),
+          // A renewal cancels any running expiry/removal countdown.
+          status: "active",
+          expiring_at: null,
+          unpin_after: null,
+          notified_pre_expiry_at: null,
+          notified_expiring_at: null,
+          notified_3d_at: null,
+          notified_1d_at: null,
         })
         .eq("cid", v.cid);
       if (uErr) continue;

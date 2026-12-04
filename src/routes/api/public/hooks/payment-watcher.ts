@@ -496,7 +496,9 @@ async function processVideos() {
       // 3a. Past unpin_after → actually remove from the self-hosted node.
       if (
         v.unpin_after &&
-        now > new Date(v.unpin_after as string).getTime()
+        now > new Date(v.unpin_after as string).getTime() &&
+        // Never remove a video whose paid time is still running.
+        expMs <= now
       ) {
         try {
           const stamp = await recordChainEvent({
@@ -726,7 +728,12 @@ async function processVideos() {
     const markU = (patch: Record<string, unknown>) =>
       supabaseAdmin.from("videos").update(patch as never).eq("cid", v.cid);
 
-    if (v.unpin_after && now > new Date(v.unpin_after as string).getTime()) {
+    if (
+      v.unpin_after &&
+      now > new Date(v.unpin_after as string).getTime() &&
+      // Never remove a video whose paid time is still running.
+      !(v.expires_at && new Date(v.expires_at).getTime() > now)
+    ) {
       // 30-day grace over — takedown.
       try {
         const stamp = await recordChainEvent({
