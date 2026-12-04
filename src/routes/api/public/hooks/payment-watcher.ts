@@ -702,6 +702,13 @@ async function processVideos() {
             payment_tx_hash: stamp.txid,
             status: "active",
             expires_at: extendedExpires,
+            // Payment cancels any running expiry/removal countdown.
+            expiring_at: null,
+            unpin_after: null,
+            notified_pre_expiry_at: null,
+            notified_expiring_at: null,
+            notified_3d_at: null,
+            notified_1d_at: null,
           })
           .eq("cid", v.cid);
         results.push({
