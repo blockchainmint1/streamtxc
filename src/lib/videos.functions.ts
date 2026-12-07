@@ -29,7 +29,7 @@ import { verifyMessage, sendToAddress, getPlatformAddress } from "./txc.server";
 import { retryStuckStampForVideo } from "./stamp-retry.server";
 import { quoteUsd, usdToTxc, MAX_UPLOAD_BYTES, MAX_S3_UPLOAD_BYTES, PAYMENT_GRACE_HOURS } from "./fees";
 import { getTxcUsdPrice } from "./txc-price.server";
-import { renewalPaymentConfirmed, renewalChainStatus } from "./audit-access-rules";
+import { renewalPaymentConfirmed, renewalChainStatus, renewalCountdownReset } from "./audit-access-rules";
 import { isPlausibleVideo, REAL_VIDEO_LIST_FILTER } from "./security-limits";
 
 /**
@@ -1168,14 +1168,9 @@ export const verifyBulkExtensionTx = createServerFn({ method: "POST" })
         .update({
           expires_at: newExpiresAt,
           months_prepaid: (v.months_prepaid ?? 0) + Math.floor(monthsPaid),
-          // A renewal cancels any running expiry/removal countdown.
-          status: "active",
-          expiring_at: null,
-          unpin_after: null,
-          notified_pre_expiry_at: null,
-          notified_expiring_at: null,
-          notified_3d_at: null,
-          notified_1d_at: null,
+          // Only a mined renewal cancels the expiry/removal countdown; a
+          // mempool credit keeps it so a reversed payment resumes it.
+          ...renewalCountdownReset(tx.status?.confirmed === true),
         })
         .eq("cid", v.cid);
       if (uErr) continue;

@@ -35,7 +35,7 @@ import { recordSplitPayout } from "@/lib/chain-events.server";
 import { deliverAlert } from "@/lib/notifications.server";
 import { escapeHtml } from "@/lib/security-limits";
 import { secretMatches } from "@/lib/admin-token";
-import { renewalSettlement } from "@/lib/audit-access-rules";
+import { renewalCountdownReset, renewalSettlement } from "@/lib/audit-access-rules";
 
 // How long after expires_at we keep the file pinned before actually
 // removing from IPFS storage. Metadata + DB row stay forever.
@@ -1191,6 +1191,13 @@ async function processProvisionalRenewals() {
         .update({ status: "confirmed", block_hash: tx.block_hash ?? null, block_number: tx.block_height ?? null })
         .eq("id", ev.id)
         .eq("status", "mempool");
+      // The payment is mined: now cancel the countdown, but only while the
+      // video is actually paid up (an earlier reversal may have expired it).
+      await supabaseAdmin
+        .from("videos")
+        .update(renewalCountdownReset(true))
+        .eq("cid", ev.video_cid)
+        .gt("expires_at", new Date().toISOString());
       results.push({ cid: ev.video_cid, action: "renewal_confirmed" });
       continue;
     }

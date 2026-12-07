@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from "bun:test";
-import { renewalSettlement, renewalChainStatus } from "./audit-access-rules";
+import { renewalSettlement, renewalChainStatus, renewalCountdownReset } from "./audit-access-rules";
 
 const H = 3_600_000;
 
@@ -26,4 +26,14 @@ test("renewalChainStatus records a mempool payment as mempool so the watcher can
 });
 test("renewalChainStatus records a mined payment as confirmed", () => {
   expect(renewalChainStatus({ confirmed: true })).toBe("confirmed");
+});
+
+test("an unconfirmed renewal leaves the removal countdown running", () => {
+  expect(renewalCountdownReset(false)).toEqual({});
+});
+test("a confirmed renewal cancels the removal countdown", () => {
+  const reset = renewalCountdownReset(true);
+  expect(reset.unpin_after).toBeNull();
+  expect(reset.expiring_at).toBeNull();
+  expect(reset.status).toBe("active");
 });

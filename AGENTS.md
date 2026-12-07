@@ -26,7 +26,7 @@
 - Partner live sites: per-creator live_push_sites rows (sealed key, default off), HMAC-pushed from the live tick; public https only (validatePushEndpoint) to block SSRF.
 - App emails claim idempotencyKey in email_send_claims before SES (no SES idempotency).
 - Restream keys seal v2 via RESTREAM_SEAL_KEY (v1 still opens) so SESSION_SECRET rotation is safe.
-- Mempool-credited renewals are settled by the payment-watcher (renewalSettlement in audit-access-rules.ts): kept at 1 confirmation, reversed if dropped (2h) or unmined (72h), so instant credit can't be kept for free.
+- Mempool-credited renewals are settled by the payment-watcher (renewalSettlement in audit-access-rules.ts): kept at 1 confirmation, reversed if dropped (2h) or unmined (72h), so instant credit can't be kept for free; the expiry/removal countdown is cleared only on confirmation (renewalCountdownReset) so unmined payments can't postpone removal.
 - /compress claims the job (uploading→starting) before charging, charges then re-checks balance, and settles done/failed once via compress.server.ts from the signed MediaConvert webhook (polling is a fallback); a unique (note, kind) ledger index guarantees one charge and one refund.
 - videos.listed mirrors live_streams.listed for archives; public lists, sitemap, partner pushes and the by-wallet embed show only listed items, while direct and per-stream links keep working.
 - Compression progress uses serial, cancellable polling in compress-polling.ts; refresh errors retry without marking a conversion failed, and terminal statuses stop polling to prevent stale replies.

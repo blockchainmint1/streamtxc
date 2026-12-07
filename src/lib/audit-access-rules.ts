@@ -21,6 +21,25 @@ export function renewalPaymentConfirmed(status: { confirmed?: boolean } | undefi
 export function renewalChainStatus(status: { confirmed?: boolean } | undefined): "confirmed" | "mempool" {
   return status?.confirmed === true ? "confirmed" : "mempool";
 }
+/**
+ * Fields that cancel a video's expiry/removal countdown. Applied only once a
+ * renewal is mined: a mempool credit extends expires_at (which already blocks
+ * removal while paid time runs) but leaves the countdown in place, so a
+ * payment that is later reversed resumes it instead of restarting it.
+ */
+const COUNTDOWN_RESET = {
+  status: "active",
+  expiring_at: null,
+  unpin_after: null,
+  notified_pre_expiry_at: null,
+  notified_expiring_at: null,
+  notified_3d_at: null,
+  notified_1d_at: null,
+} as const;
+export function renewalCountdownReset(confirmed: boolean): Partial<typeof COUNTDOWN_RESET> {
+  if (!confirmed) return {};
+  return COUNTDOWN_RESET;
+}
 /** A mempool-credited renewal that vanishes for this long is treated as dropped or replaced. */
 export const RENEWAL_DROPPED_AFTER_MS = 2 * 3_600_000;
 /** A mempool-credited renewal still unmined after this long is reversed. */
