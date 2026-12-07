@@ -6,6 +6,7 @@ import { Footer } from "@/components/Footer";
 import { UploadSignInGate } from "@/components/UploadSignInGate";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { pollCompression } from "@/lib/compress-polling";
 import {
   COMPRESS_PRESETS,
   MAX_COMPRESS_BYTES,
@@ -110,12 +111,13 @@ function CompressTool() {
   const [stage, setStage] = useState<Stage>("idle");
   const [uploadPercent, setUploadPercent] = useState(0);
   const [jobPercent, setJobPercent] = useState(0);
+  const [statusUnavailable, setStatusUnavailable] = useState(false);
   const [result, setResult] = useState<StatusShape | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [recent, setRecent] = useState<Awaited<ReturnType<typeof listCompressJobs>>>([]);
   const [available, setAvailable] = useState(true);
-  const pollRef = useRef<number | null>(null);
+  const pollRef = useRef<(() => void) | null>(null);
   const jobIdRef = useRef<string | null>(null);
 
   const makeUpload = useServerFn(createCompressUpload);
@@ -149,23 +151,24 @@ function CompressTool() {
 
   useEffect(() => {
     return () => {
-      if (pollRef.current) window.clearInterval(pollRef.current);
+      pollRef.current?.();
     };
   }, []);
 
   const stopPolling = () => {
     if (pollRef.current) {
-      window.clearInterval(pollRef.current);
+      pollRef.current();
       pollRef.current = null;
     }
   };
 
   const poll = (id: string) => {
     stopPolling();
-    pollRef.current = window.setInterval(async () => {
-      try {
-        const s = (await checkJob({ data: { id } })) as StatusShape | null;
-        if (!s) return;
+    pollRef.current = pollCompression<StatusShape>({
+      check: async () => (await checkJob({ data: { id } })) as StatusShape | null,
+      intervalMs: 5000,
+      onStatus: (s) => {
+        setStatusUnavailable(false);
         if (s.status === "done") {
           stopPolling();
           setJobPercent(100);
@@ -178,14 +181,14 @@ function CompressTool() {
           setStage("failed");
           loadRecent();
         } else {
-          setJobPercent(s.percent ?? 0);
+          if (typeof s.percent === "number") setJobPercent(s.percent);
         }
-      } catch (err) {
-        stopPolling();
-        setError(err instanceof Error ? err.message : "Could not check on the job");
-        setStage("failed");
-      }
-    }, 5000);
+      },
+      onUnavailable: () => {
+        setStatusUnavailable(true);
+        loadRecent();
+      },
+    });
   };
 
   const run = async () => {
@@ -198,6 +201,7 @@ function CompressTool() {
     setResult(null);
     setUploadPercent(0);
     setJobPercent(0);
+    setStatusUnavailable(false);
     try {
       setStage("uploading");
       const up = await makeUpload({
@@ -230,6 +234,7 @@ function CompressTool() {
     setResult(null);
     setError(null);
     setStage("idle");
+    setStatusUnavailable(false);
     setUploadPercent(0);
     setJobPercent(0);
   };
@@ -382,6 +387,11 @@ function CompressTool() {
             <Loader2 className="h-4 w-4 animate-spin" /> Making it smaller…
           </p>
           <Progress value={jobPercent} />
+          {statusUnavailable && (
+            <p role="status" className="text-xs text-muted-foreground">
+              Couldn't refresh progress. Retrying automatically — no need to upload again.
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">
             A big file can take a few minutes. We'll show the download as soon as it's ready.
           </p>
@@ -503,26 +513,18 @@ function RowProgress({
   const finishedRef = useRef(onFinished);
   finishedRef.current = onFinished;
   useEffect(() => {
-    let alive = true;
-    const tick = async () => {
-      try {
-        const s = (await check({ data: { id } })) as StatusShape | null;
-        if (!alive || !s) return;
+    return pollCompression<StatusShape>({
+      check: async () => (await check({ data: { id } })) as StatusShape | null,
+      intervalMs: 10000,
+      onStatus: (s) => {
         if (s.status === "done" || s.status === "failed") {
           finishedRef.current();
           return;
         }
-        setPct(s.percent ?? 0);
-      } catch {
-        /* keep last value */
-      }
-    };
-    tick();
-    const t = window.setInterval(tick, 10000);
-    return () => {
-      alive = false;
-      window.clearInterval(t);
-    };
+        if (typeof s.percent === "number") setPct(s.percent);
+      },
+      onUnavailable: () => {},
+    });
   }, [id, check]);
   return (
     <div className="flex items-center gap-3">
