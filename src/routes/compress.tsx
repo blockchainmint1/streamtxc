@@ -450,7 +450,21 @@ function CompressTool() {
             {recent.map((row) => (
               <div key={row.id} className="px-4 py-3 text-sm space-y-2">
               <div className="flex items-center gap-3">
-                <span className="font-mono text-xs truncate flex-1">{row.id}</span>
+                <span className="font-mono text-xs whitespace-nowrap">
+                  {new Date(row.created_at).toLocaleString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </span>
+                <span
+                  className="font-mono text-xs text-muted-foreground truncate flex-1"
+                  title={row.id}
+                >
+                  {row.id}
+                </span>
                 <span className="font-mono text-xs text-muted-foreground">{row.preset}</span>
                 <span className="font-mono text-xs text-muted-foreground">
                   {formatBytes(row.source_bytes ?? 0)} →{" "}
