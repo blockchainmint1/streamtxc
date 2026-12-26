@@ -8,8 +8,8 @@
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getObjectBlob } from "./aws-s3.server";
+import { aiRoute } from "./outside-services.server";
 
-const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1";
 const TRANSCRIBE_MODEL = "openai/gpt-4o-mini-transcribe";
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024; // OpenAI transcription hard limit
 
@@ -64,9 +64,9 @@ export async function maybeTranscribeVideo(
     return null;
   }
 
-  const apiKey = process.env.LOVABLE_API_KEY;
-  if (!apiKey) {
-    console.warn(`[transcribe ${cid}] LOVABLE_API_KEY not set, skipping`);
+  const ai = aiRoute();
+  if (!ai) {
+    console.warn(`[transcribe ${cid}] no AI key set (OPENAI_API_KEY or LOVABLE_API_KEY), skipping`);
     return null;
   }
 
@@ -75,12 +75,12 @@ export async function maybeTranscribeVideo(
   // page panel. Timed captions (.vtt) need a timing-capable service.
   const form = new FormData();
   form.append("file", blob, "audio.mp4");
-  form.append("model", TRANSCRIBE_MODEL);
+  form.append("model", ai.model(TRANSCRIBE_MODEL));
   form.append("response_format", "json");
 
-  const res = await fetch(`${GATEWAY_URL}/audio/transcriptions`, {
+  const res = await fetch(`${ai.baseURL}/audio/transcriptions`, {
     method: "POST",
-    headers: { "Lovable-API-Key": apiKey },
+    headers: ai.headers,
     body: form,
   });
   if (!res.ok) {

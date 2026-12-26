@@ -6,8 +6,7 @@
 // blowing up the loop.
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-
-const GATEWAY_URL = "https://connector-gateway.lovable.dev";
+import { telegramRoute } from "./outside-services.server";
 
 export type NotifyChannel = "telegram" | "email";
 
@@ -22,9 +21,8 @@ export async function sendTelegramMessage(
   chatId: number | string,
   text: string,
 ): Promise<DeliveryResult> {
-  const apiKey = process.env.TELEGRAM_API_KEY;
-  const lovableKey = process.env.LOVABLE_API_KEY;
-  if (!apiKey || !lovableKey) {
+  const telegram = telegramRoute();
+  if (!telegram) {
     return {
       channel: "telegram",
       ok: false,
@@ -32,13 +30,9 @@ export async function sendTelegramMessage(
     };
   }
   try {
-    const res = await fetch(`${GATEWAY_URL}/telegram/sendMessage`, {
+    const res = await fetch(telegram.url("sendMessage"), {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${lovableKey}`,
-        "X-Connection-Api-Key": apiKey,
-      },
+      headers: telegram.headers,
       body: JSON.stringify({
         chat_id: chatId,
         text,

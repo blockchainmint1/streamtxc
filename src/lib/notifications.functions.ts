@@ -175,17 +175,11 @@ export const requestTelegramPairing = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     // Ask Telegram which bot is actually connected, so the link always matches it.
     let botUsername = process.env.TELEGRAM_BOT_USERNAME ?? "";
-    if (!botUsername) {
+    const { telegramRoute } = await import("./outside-services.server");
+    const telegram = telegramRoute();
+    if (!botUsername && telegram) {
       try {
-        const r = await fetch("https://connector-gateway.lovable.dev/telegram/getMe", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${process.env.LOVABLE_API_KEY ?? ""}`,
-            "X-Connection-Api-Key": process.env.TELEGRAM_API_KEY ?? "",
-            "Content-Type": "application/json",
-          },
-          body: "{}",
-        });
+        const r = await fetch(telegram.url("getMe"), { method: "POST", headers: telegram.headers, body: "{}" });
         const j = (await r.json()) as { ok?: boolean; result?: { username?: string } };
         if (j.ok && j.result?.username) botUsername = j.result.username;
       } catch { /* fall back below */ }

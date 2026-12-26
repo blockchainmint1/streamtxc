@@ -5,8 +5,8 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { NoObjectGeneratedError, Output, streamText } from "ai";
 import { z } from "zod";
 import { createLovableAiGatewayRunIdFetch } from "./ai/run-id.server";
+import { aiRoute } from "./outside-services.server";
 
-const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1";
 const MODEL = "openai/gpt-6-astra";
 /** ~150k characters ≈ 3+ hours of talk; longer transcripts are trimmed from the middle. */
 const MAX_CHARS = 150_000;
@@ -47,17 +47,18 @@ function trimTranscript(text: string): string {
 }
 
 export async function writeMeetingNotes(args: { title: string; transcriptText: string }): Promise<MeetingNotes> {
-  const apiKey = process.env.LOVABLE_API_KEY;
-  if (!apiKey) throw new NotesBlockedError("AI notes aren't set up on this site.");
-  const runIdFetch = createLovableAiGatewayRunIdFetch();
-  const provider = createOpenAI({
-    baseURL: GATEWAY_URL,
-    apiKey,
-    headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-    fetch: runIdFetch.fetch as typeof fetch,
-  });
+  const ai = aiRoute();
+  if (!ai) throw new NotesBlockedError("AI notes aren't set up on this site.");
+  const provider = ai.viaLovable
+    ? createOpenAI({
+        baseURL: ai.baseURL,
+        apiKey: ai.apiKey,
+        headers: { ...ai.headers, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
+        fetch: createLovableAiGatewayRunIdFetch().fetch as typeof fetch,
+      })
+    : createOpenAI({ baseURL: ai.baseURL, apiKey: ai.apiKey });
   const result = streamText({
-    model: provider.responses(MODEL),
+    model: provider.responses(ai.model(MODEL)),
     instructions: INSTRUCTIONS,
     messages: [
       {

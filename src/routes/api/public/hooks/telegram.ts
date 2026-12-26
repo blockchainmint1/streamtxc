@@ -4,11 +4,13 @@
 //
 // Security: Telegram includes our secret_token in the
 // X-Telegram-Bot-Api-Secret-Token header. We verify it before reading the
-// body. The secret is derived from TELEGRAM_API_KEY so a single secret rotation
-// flows through (matches the pattern in the Telegram knowledge doc).
+// body. The secret is derived from the bot credential in use (TELEGRAM_BOT_TOKEN
+// on our own server, TELEGRAM_API_KEY on Lovable) so a single secret rotation
+// flows through.
 
 import { createFileRoute } from "@tanstack/react-router";
 import { createHash, timingSafeEqual } from "crypto";
+import { telegramRoute, telegramWebhookSeed } from "@/lib/outside-services.server";
 
 function deriveSecret(apiKey: string) {
   return createHash("sha256")
@@ -22,20 +24,13 @@ function safeEqual(a: string, b: string) {
   return aa.length === bb.length && timingSafeEqual(aa, bb);
 }
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/telegram";
-
 async function reply(chatId: number, text: string) {
-  const apiKey = process.env.TELEGRAM_API_KEY;
-  const lovableKey = process.env.LOVABLE_API_KEY;
-  if (!apiKey || !lovableKey) return;
+  const telegram = telegramRoute();
+  if (!telegram) return;
   try {
-    await fetch(`${GATEWAY_URL}/sendMessage`, {
+    await fetch(telegram.url("sendMessage"), {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${lovableKey}`,
-        "X-Connection-Api-Key": apiKey,
-      },
+      headers: telegram.headers,
       body: JSON.stringify({
         chat_id: chatId,
         text,
@@ -51,7 +46,7 @@ export const Route = createFileRoute("/api/public/hooks/telegram")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const apiKey = process.env.TELEGRAM_API_KEY;
+        const apiKey = telegramWebhookSeed();
         if (!apiKey) {
           return new Response("Telegram not configured", { status: 503 });
         }
