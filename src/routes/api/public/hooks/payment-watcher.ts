@@ -43,6 +43,8 @@ const POST_EXPIRY_GRACE_MS = 30 * 24 * 60 * 60 * 1000;
 // How far in advance we warn the owner that a video is about to expire.
 const PRE_EXPIRY_WARNING_MS = 7 * 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+// How long one watcher run may spend starting HLS backfills.
+const BACKFILL_BUDGET_MS = 60_000;
 
 function explorerVideoUrl(cid: string) {
   const base = process.env.APP_PUBLIC_URL ?? "https://streamtxc.com";
@@ -186,8 +188,10 @@ async function handler({ request }: { request: Request }) {
   const commentResults = await processPendingComments();
   const boostResults = await processPendingBoosts();
   const pinningResults = await processStuckPinning();
-  const backfillResults = await processBackfillHls();
+  // Money first: renewals are settled before the HLS backfill, which copies
+  // whole videos and must never be able to hold up a payment step.
   const renewalResults = await processProvisionalRenewals();
+  const backfillResults = await processBackfillHls();
   return Response.json({
     renewals: renewalResults,
     ok: true,
@@ -230,7 +234,16 @@ async function processBackfillHls() {
   if (candidates.length === 0) return { queued: 0 };
 
   const results: Array<Record<string, unknown>> = [];
+  const started = Date.now();
   for (const row of candidates) {
+    // One run gets about a minute of copying; the rest waits for the next tick.
+    if (Date.now() - started > BACKFILL_BUDGET_MS) {
+      results.push({
+        action: "backfill_deferred",
+        remaining: candidates.length - results.length,
+      });
+      break;
+    }
     try {
       const r = await backfillOneHls(row.cid);
       results.push({ action: "backfill_queued", ...r });

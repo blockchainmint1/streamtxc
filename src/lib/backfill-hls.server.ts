@@ -30,6 +30,10 @@ const PART_SIZE_BYTES = 16 * 1024 * 1024;
 // Hard ceiling so a runaway 10 GB upload can't blow the cron budget. Anything
 // bigger gets marked 'failed' with a clear error and a human can revisit.
 const ABSOLUTE_MAX_BYTES = 4 * 1024 * 1024 * 1024;
+// Gateway time limits: a quick answer to "is it there", and a generous one per
+// read (one whole small file, or one 16 MB part of a large one).
+const GATEWAY_HEAD_TIMEOUT_MS = 15_000;
+const GATEWAY_READ_TIMEOUT_MS = 120_000;
 
 export type BackfillResult = {
   cid: string;
@@ -69,7 +73,12 @@ export async function backfillOneHls(cid: string): Promise<BackfillResult> {
   const key = `inputs/${cid}`;
 
   // HEAD first to size-route and to fail fast if gateway can't serve it.
-  const head = await fetchGateway(origin, { method: "HEAD" });
+  // Every gateway read has a time limit: for a file the node no longer holds
+  // it searches the network and may never answer.
+  const head = await fetchGateway(origin, {
+    method: "HEAD",
+    signal: AbortSignal.timeout(GATEWAY_HEAD_TIMEOUT_MS),
+  });
   if (!head.ok) {
     throw new Error(`Gateway HEAD ${origin} -> ${head.status}`);
   }
@@ -89,7 +98,7 @@ export async function backfillOneHls(cid: string): Promise<BackfillResult> {
 
   if (size <= SINGLE_PUT_MAX_BYTES) {
     mode = "single";
-    const res = await fetchGateway(origin);
+    const res = await fetchGateway(origin, { signal: AbortSignal.timeout(GATEWAY_READ_TIMEOUT_MS) });
     if (!res.ok) throw new Error(`Gateway GET ${origin} -> ${res.status}`);
     const blob = await res.blob();
     await s3PutObject({ bucket: inputBucket, key, body: blob, contentType });
@@ -107,6 +116,7 @@ export async function backfillOneHls(cid: string): Promise<BackfillResult> {
         const end = Math.min(start + PART_SIZE_BYTES - 1, size - 1);
         const rangeRes = await fetchGateway(origin, {
           headers: { Range: `bytes=${start}-${end}` },
+          signal: AbortSignal.timeout(GATEWAY_READ_TIMEOUT_MS),
         });
         if (!rangeRes.ok && rangeRes.status !== 206) {
           throw new Error(
@@ -183,6 +193,8 @@ export async function pickBackfillCandidates(limit: number) {
     .is("hls_cid", null)
     .like("mime_type", "video/%")
     .gte("size_bytes", 100000)
+    // An unpinned video is no longer on our node: there is nothing to copy.
+    .neq("status", "unpinned")
     .or("transcode_status.is.null,transcode_status.eq.failed")
     .order("view_count", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false })
