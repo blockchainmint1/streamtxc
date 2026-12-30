@@ -9,14 +9,21 @@ import { Button } from "@/components/ui/button";
 import { listRecentVideos } from "@/lib/videos.functions";
 import { formatBytes } from "@/lib/fees";
 import { shortWalletId } from "@/lib/wallet";
-import { ArrowUpRight, Upload, Database, Coins, Eye, Play } from "lucide-react";
+import { ArrowUpRight, Upload, Play } from "lucide-react";
 import { ipfsStreamUrl, ipfsThumbUrl } from "@/lib/ipfs-gateway";
 
 type SortKey = "newest" | "most-viewed" | "expensive" | "comments" | "leaving-soon";
 const PAGE = 9;
+const HEADINGS: Record<SortKey, string> = {
+  "most-viewed": "Most viewed",
+  newest: "Recent uploads",
+  expensive: "Most expensive",
+  comments: "Most discussed",
+  "leaving-soon": "Leaving soon",
+};
 const SORTS: { key: SortKey; label: string }[] = [
-  { key: "newest", label: "newest" },
   { key: "most-viewed", label: "most viewed" },
+  { key: "newest", label: "newest" },
   { key: "expensive", label: "most expensive" },
   { key: "comments", label: "most comments" },
   { key: "leaving-soon", label: "leaving soon" },
@@ -40,7 +47,7 @@ export const Route = createFileRoute("/")({
 
 function IndexPage() {
   const fetchRecent = useServerFn(listRecentVideos);
-  const [sort, setSort] = useState<SortKey>("newest");
+  const [sort, setSort] = useState<SortKey>("most-viewed");
 
   const {
     data,
@@ -110,39 +117,12 @@ function IndexPage() {
             </Button>
           </Link>
         </div>
-
-        {/* Pillars */}
-        <div className="mt-20 grid grid-cols-1 md:grid-cols-3 gap-px bg-border border border-border rounded-sm overflow-hidden">
-          {[
-            {
-              icon: Database,
-              title: "Pinned to IPFS",
-               body: "Files pinned on our self-hosted IPFS node. Your CID is the address — anyone can verify it, no one can rewrite it.",
-            },
-            {
-              icon: Coins,
-              title: "Pay-per-MB in TXC",
-              body: "Hosting priced in TXC by file size and months prepaid. Wallet signs, chain timestamps your CID.",
-            },
-            {
-              icon: Eye,
-              title: "Earn from views",
-              body: "Popular videos accrue creator credits. Dead videos expire. Storage flows where attention is.",
-            },
-          ].map((p) => (
-            <div key={p.title} className="bg-card p-6">
-              <p.icon className="h-5 w-5 text-primary mb-3" />
-              <h2 className="font-mono text-sm font-bold mb-2">{p.title}</h2>
-              <p className="text-sm text-muted-foreground">{p.body}</p>
-            </div>
-          ))}
-        </div>
       </section>
 
       {/* Recent videos */}
       <section className="mx-auto w-full max-w-7xl px-6 pb-24">
         <div className="flex flex-wrap items-baseline justify-between gap-4 mb-6">
-          <h2 className="text-2xl font-bold tracking-tight">Recent uploads</h2>
+          <h2 className="text-2xl font-bold tracking-tight">{HEADINGS[sort]}</h2>
           <span className="font-mono text-xs text-muted-foreground">
             {total} active
           </span>
